@@ -1,3 +1,4 @@
+import { formatPeso } from "@/lib/money";
 import { signedAmount, type TransactionRow } from "@/lib/transactions";
 
 // Accounts' money math (owner, Dec 1; task 2b). Pure functions on integer
@@ -54,4 +55,41 @@ export function accountBalances(
   }
   const { [CASH]: cash, ...rest } = Object.fromEntries(totals);
   return { cash, accounts: rest };
+}
+
+// ---------------------------------------------------------------------------
+// The Accounts screen (accounts.md, task 2c)
+// ---------------------------------------------------------------------------
+
+export type AccountKind = "debit" | "ewallet";
+
+/** "Debit" or "E-wallet". */
+export function accountKindLabel(kind: AccountKind): string {
+  return kind === "debit" ? "Debit" : "E-wallet";
+}
+
+/**
+ * The account form's impact line (accounts.md §3): adding (`before` null)
+ * "Adds ₱10,000 to this period's money."; editing "Changes this period's
+ * money by +₱2,000." (or "−₱500"). Null when nothing changes.
+ */
+export function startingBalanceLine(before: number | null, after: number): string | null {
+  if (before == null) return after > 0 ? `Adds ${formatPeso(after)} to this period's money.` : null;
+  const change = after - before;
+  if (change === 0) return null;
+  return `Changes this period's money by ${change > 0 ? "+" : "−"}${formatPeso(Math.abs(change))}.`;
+}
+
+/**
+ * A starting balance can change only in the period the account was added
+ * (owner, Dec 1): after that it's part of a past period's money. Both are
+ * Manila dates; `currentFirstDay` is the current period's first day.
+ */
+export function canEditStartingBalance(startedOn: string, currentFirstDay: string): boolean {
+  return startedOn >= currentFirstDay;
+}
+
+/** "All your money" (accounts.md §2): Cash plus every account, removed ones too. */
+export function totalHeld(balances: { cash: number; accounts: Record<string, number> }): number {
+  return Object.values(balances.accounts).reduce((sum, b) => sum + b, balances.cash);
 }

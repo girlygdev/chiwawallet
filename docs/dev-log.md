@@ -2,6 +2,22 @@
 
 Newest entry first.
 
+## 2026-12-01 · Week 8 · 2c Accounts screen
+- **What:** `/accounts`, from More › MONEY on phones and the sidebar on desktop.
+  - A hero with "All your money", then Cash first and each debit card and e-wallet with its balance. Removed accounts that still hold money stay listed under "Removed". A link to Debts when there are credit cards.
+  - New and Edit account in a sheet: name, Debit or E-wallet, optional starting balance, with "Adds ₱10,000 to this period's money." before saving and the hint "Just a name. Never your card or account number."
+  - Delete or Remove: an account never used is deleted; one with transactions or transfers is removed (history kept, bills back to Cash). Both use the level-2 confirm dialog.
+  - More's row reads "Cash + 2 accounts".
+- **Files:** docs/designs/accounts.md (new spec) and index.md; src/app/(app)/accounts/page.tsx, actions.ts, account-sheet.tsx (new); src/components/accounts/account-form.tsx (new); src/lib/accounts.ts (`accountKindLabel`, `startingBalanceLine`, `canEditStartingBalance`, `totalHeld`), src/lib/validation/account.ts (new); src/app/(app)/more/money-section.tsx, src/components/shell/nav-items.ts; tests/lib/accounts.test.ts, tests/lib/validation/account.test.ts (new)
+- **Decisions:**
+  - Owner: a starting balance can change only in the period the account was added; after that the field is read-only and the server refuses a change.
+  - No canvas design, so a short spec was written first, following Bills and Savings.
+  - Delete tries a hard delete and falls back to removing when the database says something still uses the account, so the server decides, not the page.
+  - A negative balance shows without red (red is for deleting only).
+- **Tests:** 9 unit tests, written first and seen failing. 779 unit tests, lint, typecheck and build pass. A throwaway smoke test (not committed) ran the dev server against local Supabase: a user with ₱5,000 opening, BPI ₱10,000 and a ₱2,000 transfer to GCash saw ₱15,000 in 3 places (Cash ₱5,000, BPI ₱8,000, GCash ₱2,000), the Dashboard's "+ ₱10,000 from new accounts" and More's "Cash + 2 accounts". The sheet and dialogs weren't clicked through (no browser testing yet).
+- **AI notes:** `.env.local` points at the live project, so the smoke test passed local Supabase values as environment variables instead of touching it.
+- **Next:** 2d, the pickers: "Paid with" on expenses, "Received in" on income, "Paid from" on savings, debt payments and bills.
+
 ## 2026-12-01 · Week 8 · 2b Accounts: the money math
 - **What:** accounts' starting balances now count as money, and each account's balance can be worked out.
   - `startingMoney(accounts, range)` (new src/lib/accounts.ts): the starting balances of accounts added in a date range. Carry-in takes those added before a period's first day; the period, those added during it.

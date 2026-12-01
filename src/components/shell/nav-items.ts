@@ -3,6 +3,7 @@ import {
   CalendarRange,
   CreditCard,
   HandCoins,
+  Landmark,
   House,
   type LucideIcon,
   Menu,
@@ -16,7 +17,7 @@ export type NavItem = {
   label: string;
   icon: LucideIcon;
   // Other pages that count as this item, for aria-current. On mobile, Income,
-  // Bills, Savings, Debts and Settings are reached through More.
+  // Bills, Savings, Debts, Accounts and Settings are reached through More.
   alsoActiveOn?: string[];
 };
 
@@ -31,7 +32,7 @@ export const MOBILE_TABS_RIGHT: NavItem[] = [
     href: "/more",
     label: "More",
     icon: Menu,
-    alsoActiveOn: ["/income", "/bills", "/savings", "/debts", "/settings"],
+    alsoActiveOn: ["/income", "/bills", "/savings", "/debts", "/accounts", "/settings"],
   },
 ];
 
@@ -44,6 +45,7 @@ export const SIDEBAR_LINKS: NavItem[] = [
   { href: "/bills", label: "Bills", icon: Receipt },
   { href: "/savings", label: "Savings", icon: PiggyBank },
   { href: "/debts", label: "Debts", icon: CreditCard },
+  { href: "/accounts", label: "Accounts", icon: Landmark },
 ];
 export const SETTINGS_LINK: NavItem = { href: "/settings", label: "Settings", icon: Settings };
 

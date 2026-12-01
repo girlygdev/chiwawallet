@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountBalances, startingMoney } from "@/lib/accounts";
+import { accountBalances, accountKindLabel, canEditStartingBalance, startingBalanceLine, startingMoney, totalHeld } from "@/lib/accounts";
 import { cashOnHand } from "@/lib/transactions";
 
 // Accounts' money math (owner, Dec 1; task 2b). Cash is the budget's opening
@@ -74,5 +74,36 @@ describe("accountBalances: what each account and Cash hold", () => {
     const { cash, accounts: balances } = accountBalances(500_000, accounts, rows, transfers);
     const total = cash + Object.values(balances).reduce((sum, b) => sum + b, 0);
     expect(total).toBe(cashOnHand(500_000, rows, startingMoney(accounts)));
+  });
+});
+
+describe("the Accounts screen's words (accounts.md, task 2c)", () => {
+  it("names each kind", () => {
+    expect(accountKindLabel("debit")).toBe("Debit");
+    expect(accountKindLabel("ewallet")).toBe("E-wallet");
+  });
+
+  it("says what a starting balance does to this period's money", () => {
+    // Adding.
+    expect(startingBalanceLine(null, 1_000_000)).toBe("Adds ₱10,000 to this period's money.");
+    expect(startingBalanceLine(null, 0)).toBeNull();
+    // Editing.
+    expect(startingBalanceLine(1_000_000, 1_200_000)).toBe("Changes this period's money by +₱2,000.");
+    expect(startingBalanceLine(1_000_000, 950_000)).toBe("Changes this period's money by −₱500.");
+    expect(startingBalanceLine(1_000_000, 1_000_000)).toBeNull();
+  });
+
+  it("a starting balance can change only while the period it was added in is the current one", () => {
+    // The current period began Nov 30.
+    expect(canEditStartingBalance("2026-12-01", "2026-11-30")).toBe(true);
+    expect(canEditStartingBalance("2026-11-30", "2026-11-30")).toBe(true);
+    expect(canEditStartingBalance("2026-11-29", "2026-11-30")).toBe(false);
+  });
+});
+
+describe("totalHeld (accounts.md §2)", () => {
+  it("is Cash plus every account", () => {
+    expect(totalHeld({ cash: 632_000, accounts: { bpi: 2_600_000, gcash: -50_000 } })).toBe(3_182_000);
+    expect(totalHeld({ cash: 0, accounts: {} })).toBe(0);
   });
 });

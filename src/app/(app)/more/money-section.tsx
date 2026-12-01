@@ -1,4 +1,4 @@
-import { ChevronRight, CreditCard, HandCoins, PiggyBank, Receipt } from "lucide-react";
+import { ChevronRight, CreditCard, HandCoins, Landmark, PiggyBank, Receipt } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { chargedFor, loadCardCharges } from "@/lib/card-charges";
@@ -13,13 +13,14 @@ import { createClient } from "@/lib/supabase/server";
 
 // More › MONEY (more-and-categories.md §1): how phones reach Income, Bills,
 // Savings and Debts; desktop has them in the sidebar. Built early (Nov 19) so
-// Income is reachable on mobile. Each row has a live detail line (4g):
+// Income is reachable on mobile; Accounts joined Dec 1. Each row has a live detail line (4g):
 // "3 recurring", "3 pots · ₱67,500 saved", "1 debt · ₱8,000 left".
 const ROWS = [
   { href: "/income", label: "Income", icon: HandCoins, detail: <IncomeDetail /> },
   { href: "/bills", label: "Bills", icon: Receipt, detail: <BillsDetail /> },
   { href: "/savings", label: "Savings pots", icon: PiggyBank, detail: <SavingsDetail /> },
   { href: "/debts", label: "Debts", icon: CreditCard, detail: <DebtsDetail /> },
+  { href: "/accounts", label: "Accounts", icon: Landmark, detail: <AccountsDetail /> },
 ];
 
 export function MoneySection() {
@@ -147,4 +148,12 @@ async function DebtsDetail() {
       {plural(summary.activeCount, "debt", "debts")} · {formatPeso(summary.totalOwed)} left
     </span>
   );
+}
+
+// "Cash + 2 accounts" (accounts.md, Dec 1): where the money is kept.
+async function AccountsDetail() {
+  const supabase = await createClient();
+  const { count } = await supabase.from("accounts").select("id", { count: "exact", head: true }).is("removed_at", null);
+  if (count == null) return null;
+  return <span className={DETAIL}>{count === 0 ? "Cash only. Add cards and e-wallets" : `Cash + ${plural(count, "account", "accounts")}`}</span>;
 }

@@ -25,6 +25,7 @@ Start with the brief and the style guide, then open the spec for the page you're
 | [`more-and-categories.md`](more-and-categories.md) | Mobile More hub, new category, default categories | 3 |
 | [`bills.md`](bills.md) | Bills list, new bill, mark paid | 4 |
 | [`savings.md`](savings.md) | Savings pots, new pot, locked pots | 4, 7 |
+| [`accounts.md`](accounts.md) | Cash, debit cards and e-wallets with balances (added Dec 1) | 8 |
 | [`debts.md`](debts.md) | Debts, payment schedule, new debt | 4, 7 |
 | [`income.md`](income.md) | Income sources, new source | 2 |
 | [`plan.md`](plan.md) | Plan, starter plan, one-off items, give leftover a job | 5–6 |
