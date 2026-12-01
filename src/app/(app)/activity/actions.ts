@@ -84,6 +84,8 @@ export type AddSheetData = {
   debts: SheetDebt[];
   /** "Paid with" on the Expense tab (8b-3): every credit card, closed ones too (an old purchase may be on one). */
   cards: SheetCard[];
+  /** "Counts toward" on the Expense tab (Dec 1): the current period's one-off items. */
+  oneOffs: SheetOneOff[];
   /** Paid early (Nov 28): the next payday's sources not logged yet, while within 5 days of it. */
   earlyPay: EarlyPay | null;
 };
@@ -129,7 +131,7 @@ export async function getAddSheetData(): Promise<AddSheetData> {
   const today = todayInManila(new Date());
   const period = await getOrCreatePeriod(supabase, budget, today);
 
-  const [categories, recent, rows, sources, first, pots, budgetItems, potItems, earlyPay, early] = await Promise.all([
+  const [categories, recent, rows, sources, first, pots, budgetItems, potItems, earlyPay, early, oneOffs] = await Promise.all([
     supabase.from("categories").select("id, name, kind, budget_group, system_key, icon, color, default_budget"),
     supabase
       .from("transactions")
@@ -140,7 +142,7 @@ export async function getAddSheetData(): Promise<AddSheetData> {
       .limit(RECENT_EXPENSES),
     supabase
       .from("transactions")
-      .select("type, amount, deleted_at, card_id, income_source_id, category_id")
+      .select("type, amount, deleted_at, card_id, income_source_id, category_id, plan_item_id")
       .eq("period_id", period.id)
       .is("deleted_at", null),
     supabase
@@ -170,6 +172,7 @@ export async function getAddSheetData(): Promise<AddSheetData> {
       .is("paid_at", null),
     loadEarlyPay(supabase, budget, today),
     loadEarlyStarts(supabase, budget.id),
+    loadOneOffs(period.id),
   ]);
   for (const result of [categories, recent, rows, sources, budgetItems, potItems]) {
     if (result.error) throw new Error(`Couldn't load the add sheet: ${result.error.message}`, { cause: result.error });
@@ -211,10 +214,12 @@ export async function getAddSheetData(): Promise<AddSheetData> {
     pots: pots.map((p) => ({ ...p, planned: potItems.data!.find((i) => i.pot_id === p.id)?.planned_amount ?? null })),
     ...(await loadSheetDebts(period, schedule)),
     earlyPay,
+    oneOffs,
     budgets: categoryBudgets(
       categories.data!,
       budgetItems.data!,
-      rows.data!.filter((r) => r.type === "expense"),
+      // Payments through a plan item (Mark paid, Counts toward) count there, as on the Plan.
+      rows.data!.filter((r) => r.type === "expense" && r.plan_item_id == null),
     ),
   };
 }
@@ -368,6 +373,8 @@ async function writeExpense(input: TransactionFormInput, id: string | null): Pro
     // The period that contains the date, created if it's the first entry there.
     // A changed date can move the row to another period.
     const period = await getOrCreatePeriod(supabase, budget, values.date);
+    const countsToward = await countsTowardFor(values.planItemId, period.id, id);
+    if (countsToward.problem) return countsToward.problem;
     const fields = {
       period_id: period.id,
       category_id: values.categoryId,
@@ -376,6 +383,8 @@ async function writeExpense(input: TransactionFormInput, id: string | null): Pro
       note: values.note,
       // Cash is null; switching back to cash clears it.
       card_id: values.cardId,
+      // "Counts toward" (Dec 1); left out to keep a Mark paid link as it is.
+      ...(countsToward.value !== undefined ? { plan_item_id: countsToward.value } : {}),
     };
     const { data, error } = await (id
       ? supabase.from("transactions").update(fields).eq("id", id).is("deleted_at", null)
@@ -413,6 +422,86 @@ async function checkCard(cardId: string | null, editingId: string | null): Promi
     if (row?.card_id === cardId) return null;
   }
   return { fieldErrors: { cardId: "That card is closed. Pick Cash or another card." } };
+}
+
+/** A one-off target (Dec 1): no source, bill, pot or debt, and not a budget or starter line. */
+function isOneOffTarget(item: {
+  origin: string;
+  income_source_id: string | null;
+  bill_id: string | null;
+  pot_id: string | null;
+  debt_id: string | null;
+}): boolean {
+  return !item.income_source_id && !item.bill_id && !item.pot_id && !item.debt_id && item.origin !== "recurring" && item.origin !== "starter";
+}
+
+/**
+ * "Counts toward" (Dec 1): what to save in plan_item_id. Undefined leaves it
+ * as it is: an expense made by Mark paid on a bill keeps its link (the sheet
+ * doesn't offer the picker for those). Otherwise the picked item must be a
+ * live one-off in the expense's own period. The database checks it too.
+ */
+async function countsTowardFor(
+  planItemId: string | null,
+  periodId: string,
+  editingId: string | null,
+): Promise<{ value?: string | null; problem?: SaveExpenseResult }> {
+  const supabase = await createClient();
+  if (editingId) {
+    const { data: row, error } = await supabase
+      .from("transactions")
+      .select("plan_item:plan_items(origin, income_source_id, bill_id, pot_id, debt_id)")
+      .eq("id", editingId)
+      .maybeSingle();
+    if (error) return { problem: fail("load the transaction", error) };
+    // At most one plan item per row.
+    const linked = row?.plan_item as unknown as Parameters<typeof isOneOffTarget>[0] | null;
+    if (linked && !isOneOffTarget(linked)) return {};
+  }
+  if (planItemId == null) return { value: null };
+  const { data: item, error } = await supabase
+    .from("plan_items")
+    .select("period_id, origin, income_source_id, bill_id, pot_id, debt_id, deleted_at")
+    .eq("id", planItemId)
+    .maybeSingle();
+  if (error) return { problem: fail("load the one-off item", error) };
+  if (!item || item.deleted_at != null || !isOneOffTarget(item) || item.period_id !== periodId) {
+    return { problem: { fieldErrors: { planItemId: "Pick a one-off item from this payday's plan, or none." } } };
+  }
+  return { value: planItemId };
+}
+
+/** A one-off on "Counts toward" (Dec 1), with what's been spent toward it so far. */
+export type SheetOneOff = { id: string; name: string; planned: number; spent: number };
+
+/** A period's live one-off targets, oldest first, with what's been spent toward each. */
+async function loadOneOffs(periodId: string): Promise<SheetOneOff[]> {
+  const supabase = await createClient();
+  const { data: items, error } = await supabase
+    .from("plan_items")
+    .select("id, name, planned_amount, origin, income_source_id, bill_id, pot_id, debt_id")
+    .eq("period_id", periodId)
+    .is("deleted_at", null)
+    .order("created_at");
+  if (error) throw new Error(`Couldn't load the one-off items: ${error.message}`, { cause: error });
+  const targets = items.filter(isOneOffTarget);
+  if (targets.length === 0) return [];
+  const { data: spent, error: spentError } = await supabase
+    .from("transactions")
+    .select("plan_item_id, amount")
+    .in(
+      "plan_item_id",
+      targets.map((t) => t.id),
+    )
+    .eq("type", "expense")
+    .is("deleted_at", null);
+  if (spentError) throw new Error(`Couldn't load the one-off spending: ${spentError.message}`, { cause: spentError });
+  return targets.map((t) => ({
+    id: t.id,
+    name: t.name,
+    planned: t.planned_amount,
+    spent: spent.filter((s) => s.plan_item_id === t.id).reduce((sum, s) => sum + s.amount, 0),
+  }));
 }
 
 export type SaveIncomeResult = {
@@ -800,6 +889,12 @@ export type EditingTransaction = {
   potId: string | null;
   /** Expenses only: the card it was paid with (8b-3), null for cash. */
   cardId: string | null;
+  /** Expenses only: the one-off it counts toward (Dec 1), or null. */
+  planItemId: string | null;
+  /** Made by Mark paid on a bill, pot or debt: "Counts toward" is hidden and the link kept. */
+  markedPaid: boolean;
+  /** Expenses only: the row's period's one-offs, for "Counts toward". */
+  oneOffs: SheetOneOff[];
   /** The source's name and amount, in case it no longer pays (no card in the list). */
   source: { name: string; amount: number } | null;
   /** `firstDay`: the day it began, earlier than `start` if it started early (Task D2). */
@@ -816,7 +911,7 @@ export async function getEditTransaction(id: string): Promise<EditingTransaction
   const { data: row, error } = await supabase
     .from("transactions")
     .select(
-      "id, type, amount, card_id, date, note, category_id, income_source_id, pot_id, period_id, source:income_sources(name, amount), period:budget_periods(start_date, end_date, started_early_on)",
+      "id, type, amount, card_id, plan_item_id, date, note, category_id, income_source_id, pot_id, period_id, source:income_sources(name, amount), period:budget_periods(start_date, end_date, started_early_on), plan_item:plan_items(origin, income_source_id, bill_id, pot_id, debt_id)",
     )
     .eq("id", id)
     .is("deleted_at", null)
@@ -828,16 +923,19 @@ export async function getEditTransaction(id: string): Promise<EditingTransaction
   const editable = row.type === "expense" || row.type === "income" || (row.type === "savings" && row.pot_id != null);
   if (!editable) return null;
 
-  const { data: rows, error: rowsError } = await supabase
-    .from("transactions")
-    .select("type, amount, deleted_at, card_id")
-    .eq("period_id", row.period_id)
-    .is("deleted_at", null);
+  const [{ data: rows, error: rowsError }, oneOffs] = await Promise.all([
+    supabase.from("transactions").select("type, amount, deleted_at, card_id").eq("period_id", row.period_id).is("deleted_at", null),
+    row.type === "expense" ? loadOneOffs(row.period_id) : Promise.resolve([]),
+  ]);
   if (rowsError) throw new Error(`Couldn't load the period: ${rowsError.message}`, { cause: rowsError });
 
-  // Each row has exactly one period and at most one source.
+  // Each row has exactly one period, at most one source and one plan item.
   const period = row.period as unknown as { start_date: string; end_date: string; started_early_on: string | null };
   const source = row.source as unknown as { name: string; amount: number } | null;
+  const planItem = row.plan_item as unknown as Parameters<typeof isOneOffTarget>[0] | null;
+  // Paid with Mark paid on a bill, pot or debt: that link stays, and the
+  // sheet hides "Counts toward" (Dec 1).
+  const markedPaid = planItem != null && !isOneOffTarget(planItem);
   return {
     id: row.id,
     type: row.type as EditingTransaction["type"],
@@ -848,6 +946,9 @@ export async function getEditTransaction(id: string): Promise<EditingTransaction
     incomeSourceId: row.income_source_id,
     potId: row.pot_id,
     cardId: row.type === "expense" ? row.card_id : null,
+    planItemId: planItem != null && !markedPaid ? row.plan_item_id : null,
+    markedPaid,
+    oneOffs,
     source,
     period: { start: period.start_date, end: period.end_date, firstDay: firstDayOf(period) },
     periodRows: rows as EditingTransaction["periodRows"],

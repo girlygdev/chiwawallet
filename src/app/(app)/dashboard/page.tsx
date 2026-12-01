@@ -118,8 +118,13 @@ async function DashboardBody() {
   // Safe to spend (dashboard.md §1): cash now − what's still due, from this
   // period's plan items, opened (created and synced) like the Plan does.
   const current = await openCurrentPlan(supabase, budget, today, { withNext: true });
+  // Ticked items (bills, debts, savings) are due until paid. One-off targets
+  // (owner, Dec 1) aren't ticked: Safe to spend holds back what's left of them.
   const planned = current.items.filter((i) => i.tickable);
-  const stillDue = stillDueTotal(planned);
+  const targets = current.items.filter((i) => i.section === "one_off");
+  const stillDue = stillDueTotal([...planned, ...targets]);
+  // "1 bill, 1 one-off": a one-off counts while something's left of it.
+  const dueItems = [...planned, ...targets.filter((i) => (i.left ?? 0) > 0).map((i) => ({ ...i, paid_at: null }))];
   const safe = safeToSpend(numbers.cashNow, stillDue);
 
   // Spending (7a): the three biggest category budgets, with the Plan's bars.
@@ -251,7 +256,7 @@ async function DashboardBody() {
   );
   const isFirstPeriod = firstPeriod.data?.start_date === period.start;
   // Nothing logged and nothing planned yet: "Your starting balance."
-  const fresh = periodRows.data!.length === 0 && planned.length === 0;
+  const fresh = periodRows.data!.length === 0 && planned.length === 0 && targets.length === 0;
   // The period arrows and Next period (7d-2); both open periods on the Plan.
   const neighbors = dashboardNeighbors(today, schedule, firstPeriod.data?.start_date ?? null, early);
   const next = current.next;
@@ -283,7 +288,7 @@ async function DashboardBody() {
         daily={daily}
         periodLine={periodMoneyLine(numbers)}
         stillDue={stillDue}
-        dueLine={stillDueBreakdown(planned)}
+        dueLine={stillDueBreakdown(dueItems)}
       />
 
       {/* Phones: one column in this order. Desktop: a grid with the side

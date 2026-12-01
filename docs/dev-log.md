@@ -2,6 +2,21 @@
 
 Newest entry first.
 
+## 2026-12-01 · Week 8 · One-off items become targets
+- **What:** one-offs like "Gift ₱5,000" are targets now, not payments. The tick circle is gone; the row shows "₱1,800 / ₱5,000", a bar and "₱3,200 left" (or "₱400 over"), like a spending budget. The expense sheet gets an optional **Counts toward** dropdown listing the date's period's one-offs, so several expenses in any category can count toward one. Safe to spend holds back what's left of each target. Bills, debt payments and savings are still ticked.
+- **Files:** supabase/migrations/20261201100000_one_off_targets.sql; src/lib/plan.ts (`isTickable`, `spendingActuals`, `oneOffLeft`, `oneOffLeftText`, `oneOffImpactLine`), src/lib/money.ts (`stillDueTotal`), src/lib/plan-periods.ts, src/lib/validation/transaction.ts; src/app/(app)/activity/actions.ts, src/app/(app)/dashboard/page.tsx; src/components/plan/plan-groups.tsx, src/components/transactions/expense-form.tsx, sheet-impact.ts; tests/lib/plan, money and validation/transaction tests, tests/db/mark-paid.test.ts, tests/db/one-off-targets.test.ts (new); docs/mvp-brief.md, docs/designs/plan.md, activity.md, dashboard.md.
+- **Decisions:**
+  - Owner: Safe to spend holds back what's left (target − spent, never below ₱0); going over only shows "₱400 over", nothing is blocked; spending budgets stay as they are.
+  - Uses the existing `transactions.plan_item_id`, so no new column. A trigger checks a Counts toward link: a live one-off, in the expense's own period, on an expense. Editing a row to point at a bill, pot or debt item is refused (only Mark paid links those).
+  - `mark_plan_item_paid()` now only pays items with a bill, pot or debt. `sync_plan_item_paid()` skips one-offs, so restoring an expense doesn't tick them.
+  - One-offs ticked before today had `paid_at` emptied by the migration; their payment stays linked and counts as spent.
+  - An expense that counts toward a one-off doesn't count toward its category's budget, on the Plan and now on the sheet's budget line too. The sheet's line used to count Mark paid bill payments; it now leaves them out, as the Plan does.
+  - One-offs leave the Dashboard's "Due this period" list (nothing to tick); "Still due" still says "1 one-off" while something's left.
+- **Tests:** written first and seen failing: 7 unit tests and 8 database tests (one existing mark-paid test switched to a pot item). 752 unit and 332 database tests, lint, typecheck and build pass. Not checked in a browser.
+- **AI notes:** Claude's first impact-line test expected ₱1,700 left instead of ₱2,900 (its own arithmetic was wrong; the code was right). `types.ts` needs no change: no new columns or function signatures.
+- **Open:** removing a one-off that has expenses leaves them linked to the removed item, so they count toward neither the one-off nor their category's budget. Unlink them on remove, or leave it?
+- **Next:** before deploying, `npx supabase db push` (this migration), then `git push`. Then accounts (owner, Dec 1): debit cards and e-wallets as real accounts with balances, separate from Cash; a starting balance is new money from the day it's added; all accounts count in Safe to spend; "Paid with" on expenses, "Received in" on income, "Paid from" on savings, debt payments and bills; transfers between any two accounts (BPI → GCash, GCash → Cash) with an optional fee logged as an expense; deleted accounts keep their history. Split: 2a data model, 2b money math, 2c Accounts screen, 2d pickers, 2e transfers, 2f display.
+
 ## 2026-11-28 · Week 8 · Fix: plan payments named after their item
 - **What:** paying a plan item like "Mama Hair Treatment" (Personal) showed in Activity as just "Personal", because `mark_plan_item_paid()` left the note empty and Activity falls back to the category. The function now saves the item's name as the payment's note, and the same migration fills the note on earlier plan payments where it was empty.
 - **Files:** supabase/migrations/20261128130000_plan_payment_note.sql, tests/db/mark-paid.test.ts, docs/designs/activity.md

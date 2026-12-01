@@ -24,6 +24,7 @@ describe("transactionSchemaFor", () => {
       note: null,
       incomeSourceId: null,
       cardId: null,
+      planItemId: null,
     });
   });
 
@@ -82,6 +83,16 @@ describe("transactionSchemaFor", () => {
 
   it("refuses an income source on an expense", () => {
     expect(errorsFor({ incomeSourceId: SALARY }).incomeSourceId).toBe("Only income can come from a source.");
+  });
+
+  it("keeps the one-off an expense counts toward, or null for none (Dec 1)", () => {
+    expect(schema.parse({ ...valid, planItemId: CARD }).planItemId).toBe(CARD);
+    expect(schema.parse({ ...valid, planItemId: "" }).planItemId).toBeNull();
+    expect(errorsFor({ planItemId: "not-an-item" }).planItemId).toBeDefined();
+  });
+
+  it("refuses a one-off on income", () => {
+    expect(errorsFor({ type: "income", planItemId: CARD }).planItemId).toBe("Only an expense can count toward a one-off item.");
   });
 });
 

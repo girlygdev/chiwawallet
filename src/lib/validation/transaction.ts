@@ -85,10 +85,19 @@ export function transactionSchemaFor(limits: DateLimits) {
         .union([z.uuid("Pick Cash or one of your cards."), z.literal("")])
         .optional()
         .transform((id) => (id ? id : null)),
+      // "Counts toward" (Dec 1): a one-off plan item's id, or empty. Whether
+      // it's a one-off in the expense's period is checked on the server.
+      planItemId: z
+        .union([z.uuid("Pick one of this payday's one-off items."), z.literal("")])
+        .optional()
+        .transform((id) => (id ? id : null)),
     })
     .superRefine((v, ctx) => {
       if (v.cardId != null && v.type !== "expense") {
         ctx.addIssue({ code: "custom", path: ["cardId"], message: "Only an expense can be paid with a card." });
+      }
+      if (v.planItemId != null && v.type !== "expense") {
+        ctx.addIssue({ code: "custom", path: ["planItemId"], message: "Only an expense can count toward a one-off item." });
       }
       if (v.incomeSourceId != null && v.type !== "income") {
         ctx.addIssue({ code: "custom", path: ["incomeSourceId"], message: "Only income can come from a source." });

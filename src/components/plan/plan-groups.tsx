@@ -150,7 +150,7 @@ export function PlanGroups({
               title={title}
               total={summary.sections[key]}
               progress={progress?.[key]}
-              verb={key === "spending" ? "spent" : "paid"}
+              verb={key === "spending" || key === "one_off" ? "spent" : "paid"}
             >
               {rows.length === 0 && key !== "one_off" ? null : rows.length === 0 ? (
                 <p className="rounded-2xl border-[1.5px] border-dashed border-line-dash px-4 py-3 text-sm text-text-3">
@@ -160,7 +160,8 @@ export function PlanGroups({
                 <ul className={LIST}>
                   {rows.map((i) => {
                     const href = editStart && editHref(editStart, i.id);
-                    return key === "spending" ? (
+                    // One-offs are targets measured by spending (Dec 1), like budgets.
+                    return key === "spending" || key === "one_off" ? (
                       <SpendingRow key={i.id} item={i} href={href} />
                     ) : (
                       <TickRow key={i.id} item={i} href={href} canTick={canTick} />
@@ -243,7 +244,7 @@ function Group({
   );
 }
 
-// A bill, debt payment, savings or one-off row (plan.md §3 "Tick row").
+// A bill, debt payment or savings row (plan.md §3 "Tick row").
 // The circle is its own button (Mark paid, 6b-1), beside the edit link, since
 // a button can't sit inside a link.
 function TickRow({ item, href, canTick }: { item: PlanRow; href: string | null; canTick: boolean }) {
@@ -261,7 +262,8 @@ function TickRow({ item, href, canTick }: { item: PlanRow; href: string | null; 
   );
 }
 
-// With planned vs actual (6e, plan.md §3 "Spending budget bar"): "₱3,240 /
+// A spending budget, starter line or one-off target (Dec 1). With planned
+// vs actual (6e, plan.md §3 "Spending budget bar"): "₱3,240 /
 // ₱6,000", an 8px bar (green, gold from 90%, red over) and "₱2,760 left" or
 // "₱340 over". Future periods show the planned amount only.
 function SpendingRow({ item, href }: { item: PlanRow; href: string | null }) {

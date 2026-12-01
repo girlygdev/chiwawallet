@@ -109,18 +109,12 @@ describe("mark_plan_item_paid: what it creates", () => {
     expect((await payments(s, extra))[0]).toMatchObject({ type: "debt_payment", debt_id: s.ids.debt, category_id: s.category["Extra debt payment"] });
   });
 
-  it("pays a one-off: an expense in its category", async () => {
-    const s = await setUp();
-    const item = await addItem(s, items.oneOff(s));
-    expect((await markPaid(s, item)).error).toBeNull();
-    expect((await payments(s, item))[0]).toMatchObject({ type: "expense", category_id: s.category.Gifts });
-  });
 });
 
 describe("mark_plan_item_paid: what it refuses", () => {
-  it("income, spending budgets and starter lines (they aren't ticked)", async () => {
+  it("income, spending budgets, starter lines and one-off targets (they aren't ticked; one-offs since Dec 1)", async () => {
     const s = await setUp();
-    for (const row of [items.income(s), items.budget(s), items.starter()]) {
+    for (const row of [items.income(s), items.budget(s), items.starter(), items.oneOff(s)]) {
       const item = await addItem(s, row);
       expect((await markPaid(s, item)).error?.code).toBe(NOT_PAYABLE);
     }
@@ -131,7 +125,7 @@ describe("mark_plan_item_paid: what it refuses", () => {
     const item = await addItem(s, items.bill(s));
     await markPaid(s, item);
     expect((await markPaid(s, item)).error?.code).toBe(NOT_NOW);
-    const closed = await addItem(s, { ...items.oneOff(s), period_id: s.closedId });
+    const closed = await addItem(s, { ...items.pot(s), period_id: s.closedId });
     expect((await markPaid(s, closed, "2027-02-01")).error?.code).toBe(NOT_NOW);
   });
 
@@ -187,14 +181,11 @@ describe("mark_plan_item_paid: other users", () => {
 describe("mark_plan_item_paid: the payment is named after the item (owner, Nov 28)", () => {
   it("saves the item's name as the payment's note, so Activity shows it", async () => {
     const s = await setUp();
-    const oneOff = await addItem(s, { ...items.oneOff(s), name: "Mama Hair Treatment" });
-    const bill = await addItem(s, items.bill(s));
+    const bill = await addItem(s, { ...items.bill(s), name: "Mama Hair Treatment" });
     const pot = await addItem(s, items.pot(s));
-    await markPaid(s, oneOff);
     await markPaid(s, bill);
     await markPaid(s, pot, "2027-01-15", 200_000);
-    expect((await payments(s, oneOff))[0].note).toBe("Mama Hair Treatment");
-    expect((await payments(s, bill))[0].note).toBe("Meralco");
+    expect((await payments(s, bill))[0].note).toBe("Mama Hair Treatment");
     expect((await payments(s, pot))[0].note).toBe("Laptop fund");
   });
 });

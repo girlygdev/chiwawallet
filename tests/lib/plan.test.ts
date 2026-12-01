@@ -36,6 +36,9 @@ import {
   itemStatus,
   newPeriodMoney,
   oneOffImpact,
+  oneOffLeft,
+  oneOffLeftText,
+  oneOffImpactLine,
   paydayPreview,
   paydayWins,
   paidOnDate,
@@ -892,14 +895,14 @@ describe("paidOnDate (6b-1)", () => {
 });
 
 describe("isTickable (6b-1)", () => {
-  it("is bills, debt payments, savings and one-offs", () => {
-    for (const section of ["bills", "debts", "savings", "one_off"] as const) {
+  it("is bills, debt payments and savings", () => {
+    for (const section of ["bills", "debts", "savings"] as const) {
       expect(isTickable({ section })).toBe(true);
     }
   });
 
-  it("isn't income (I got paid), spending budgets or starter lines (measured by spending)", () => {
-    for (const section of ["income", "spending"] as const) {
+  it("isn't income (I got paid), spending budgets, starter lines or one-off targets (measured by spending, Dec 1)", () => {
+    for (const section of ["income", "spending", "one_off"] as const) {
       expect(isTickable({ section })).toBe(false);
     }
   });
@@ -1019,6 +1022,73 @@ describe("spendingActuals (6e)", () => {
     // Needs: rent only (food has its own budget; the bill was paid through its item).
     expect(actuals["needs-line"]).toBe(500_000);
     expect(actuals["wants-line"]).toBe(30_000);
+  });
+
+  // One-off targets (owner, Dec 1): a Gift ₱5,000 is a target that several
+  // expenses count toward, picked with "Counts toward" on the expense.
+  describe("one-off targets", () => {
+    const withGift = [...items, { id: "gift", origin: "one_off" as const, category_id: "fun", budget_group: null }];
+    const linked = [
+      ...expenses,
+      { category_id: "fun", amount: 120_000, plan_item_id: "gift" },
+      // Any category can count toward it.
+      { category_id: "food", amount: 60_000, plan_item_id: "gift" },
+    ];
+
+    it("a one-off's spent is the expenses that count toward it, in any category", () => {
+      expect(spendingActuals(withGift, linked, groupOf)["gift"]).toBe(180_000);
+    });
+
+    it("its expenses don't also count toward their category's budget or starter line", () => {
+      const actuals = spendingActuals(withGift, linked, groupOf);
+      expect(actuals["food-budget"]).toBe(42_000);
+      expect(actuals["wants-line"]).toBe(30_000);
+    });
+
+    it("an unlinked expense in the same category doesn't count toward the one-off", () => {
+      expect(spendingActuals(withGift, expenses, groupOf)["gift"]).toBe(0);
+    });
+  });
+});
+
+describe("oneOffLeft (one-off targets, Dec 1)", () => {
+  it("is the target less what's been spent toward it", () => {
+    expect(oneOffLeft(500_000, 180_000)).toBe(320_000);
+    expect(oneOffLeft(500_000, 0)).toBe(500_000);
+  });
+
+  it("never goes below ₱0 once the target is passed", () => {
+    expect(oneOffLeft(500_000, 540_000)).toBe(0);
+  });
+});
+
+describe("oneOffLeftText: the Counts toward choices (Dec 1)", () => {
+  it("says what's left, or how much over", () => {
+    expect(oneOffLeftText(500_000, 180_000)).toBe("₱3,200 left");
+    expect(oneOffLeftText(500_000, 500_000)).toBe("₱0 left");
+    expect(oneOffLeftText(500_000, 540_000)).toBe("₱400 over");
+  });
+});
+
+describe("oneOffImpact: the add sheet's line once a one-off is picked (Dec 1)", () => {
+  it("says what's left of the target after this expense", () => {
+    expect(oneOffImpactLine({ name: "Gift", planned: 500_000, spent: 180_000, amount: 120_000 })).toEqual({
+      text: "Gift: ₱2,000 left of ₱5,000 after this.",
+      over: false,
+    });
+  });
+
+  it("says how much over, shown in yellow", () => {
+    expect(oneOffImpactLine({ name: "Gift", planned: 500_000, spent: 450_000, amount: 90_000 })).toEqual({
+      text: "₱400 over your Gift plan.",
+      over: true,
+    });
+  });
+
+  it("editing an expense already counted takes its old amount out first", () => {
+    expect(oneOffImpactLine({ name: "Gift", planned: 500_000, spent: 180_000, amount: 150_000, replaced: 120_000 }).text).toBe(
+      "Gift: ₱2,900 left of ₱5,000 after this.",
+    );
   });
 });
 

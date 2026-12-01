@@ -65,6 +65,9 @@ A sideways-scrolling row of period chips, inside `<nav aria-label="Payday period
    - **BILLS**, **DEBT PAYMENTS** and **SAVINGS:** tick rows (below).
    - **SPENDING BUDGETS:** one block per category with a planned amount: the name, "· Needs" or "· Wants" in `text-3`, "₱3,240 / ₱6,000", an 8px bar and "₱2,760 left".
    - **ONE-OFF ITEMS:** one-off rows, or a dashed empty card ("Gifts, events, fees or anything that only happens once. Plan them here so they don't surprise you.") with an **Add one-off item** button.
+     - **Changed Dec 1 (owner): one-offs are targets, not payments.** A one-off like "Gift ₱5,000" has no tick circle. It shows like a spending budget: "₱1,800 / ₱5,000", the bar and "₱3,200 left" (or "₱400 over"). What counts toward it is the expenses picked for it with **Counts toward** on the add sheet (`activity.md` §3), in any category. The group heading says "₱1,800 of ₱5,000 spent". Safe to spend holds back what's left of each one (`dashboard.md`). Expenses are never blocked when a target is passed.
+     - One-offs ticked before Dec 1 became targets too: their payment counts as spent toward them.
+     - Plan savings and extra debt payments are still ticked (they show under SAVINGS and DEBT PAYMENTS).
 
 ### Tick row
 
@@ -140,7 +143,7 @@ A bottom sheet on mobile, a centered dialog on desktop. `role="dialog"`, `aria-m
 - **Category group hint:** the line next to the Category label shows which group the category counts in ("Counts as Wants").
 - **Impact box** (`mint`): "Nov 30 – Dec 14 not assigned: ₱23,200 → ₱20,700", plus "It'll show in that period's plan with a reminder before Dec 5." If the period would go below ₱0, use the yellow box and say "₱500 more than that period has left".
 - **Button:** the hero sticker button **Add to plan** (56px). Desktop adds **Cancel**.
-- **Saves:** a `plan_items` row with origin `one_off`, the chosen `period_id`, `needed_by` and `category_id`.
+- **Saves:** a `plan_items` row with origin `one_off`, the chosen `period_id`, `needed_by` and `category_id`. Since Dec 1 it's a target: expenses count toward it, and it's never ticked (§3).
 
 ### Plan savings (added Nov 28, owner)
 

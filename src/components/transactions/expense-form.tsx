@@ -13,6 +13,7 @@ import { Segmented } from "@/components/segmented";
 import { cardImpactLine } from "@/lib/cards";
 import { formatPesoInput, parsePesoInput } from "@/lib/money";
 import { todayInManila } from "@/lib/periods";
+import { oneOffLeftText } from "@/lib/plan";
 import { cn } from "@/lib/utils";
 import {
   type TransactionFormInput,
@@ -24,9 +25,9 @@ import { CategoryGrid } from "./category-grid";
 import { CategoryPicker } from "./category-picker";
 import { DateButton } from "./date-button";
 import { DeleteLink } from "./delete-link";
-import { budgetLine, sheetImpact } from "./sheet-impact";
+import { budgetLine, oneOffLine, sheetImpact } from "./sheet-impact";
 
-const FIELD_ORDER = ["amount", "categoryId", "cardId", "date", "note"] as const;
+const FIELD_ORDER = ["amount", "categoryId", "planItemId", "cardId", "date", "note"] as const;
 
 /** Up to this many cards, "Paid with" is a segmented control (with Cash, four options); more, a dropdown. */
 const SEGMENTED_CARDS = 3;
@@ -107,8 +108,9 @@ export function ExpenseForm({
           date: editing.date,
           note: editing.note ?? "",
           cardId: editing.cardId ?? "",
+          planItemId: editing.planItemId ?? "",
         }
-      : { type: "expense", amount: defaultAmount, categoryId: "", date: today, note: "", cardId: "" },
+      : { type: "expense", amount: defaultAmount, categoryId: "", date: today, note: "", cardId: "", planItemId: "" },
   });
 
   const amountText = useWatch({ control, name: "amount" }) ?? "";
@@ -118,11 +120,31 @@ export function ExpenseForm({
   const centavos = parsePesoInput(amountText);
   const validAmount = centavos != null && centavos > 0 ? centavos : null;
 
-  // The effect in pesos before saving (CLAUDE.md UI rules): the category's
-  // budget left once one is picked (5h-2), otherwise money out this period.
+  // "Counts toward" (Dec 1): the one-offs planned for the date's period. The
+  // row's own period when editing, else the current one; none for older
+  // periods, or for a payment made with Mark paid (its link stays).
+  const planItemId = useWatch({ control, name: "planItemId" }) ?? "";
+  const inside = (p: { firstDay: string; end: string }) => date >= p.firstDay && date <= p.end;
+  const oneOffs = editing?.markedPaid
+    ? []
+    : editing && inside(editing.period)
+      ? editing.oneOffs
+      : data && inside(data.currentPeriod)
+        ? data.oneOffs
+        : [];
+  const oneOff = oneOffs.find((o) => o.id === planItemId);
+  // A new date in another period: what was picked isn't offered any more.
+  useEffect(() => {
+    if (planItemId && !oneOff) setValue("planItemId", "");
+  }, [planItemId, oneOff, setValue]);
+
+  // The effect in pesos before saving (CLAUDE.md UI rules): the one-off's
+  // target once one is picked (it doesn't count toward the category's budget
+  // then), else the category's budget left (5h-2), else money out this period.
+  const target = oneOffLine({ oneOff, editing, amount: validAmount });
   const budget = budgetLine({ data, editing, categoryId, amount: validAmount, date });
   const moneyOut = sheetImpact({ data, editing, kind: "out", amount: validAmount, date });
-  const impact = budget ?? (moneyOut ? { text: moneyOut, over: false } : null);
+  const impact = target ?? budget ?? (moneyOut ? { text: moneyOut, over: false } : null);
 
   // "Paid with" (8b-3): open cards, plus a closed one this purchase is already on.
   const cardId = useWatch({ control, name: "cardId" }) ?? "";
@@ -160,6 +182,7 @@ export function ExpenseForm({
       date: values.date,
       note: values.note ?? "",
       cardId: values.cardId ?? "",
+      planItemId: values.planItemId ?? "",
     };
     startTransition(async () => finish(await onSave(input)));
   };
@@ -227,6 +250,29 @@ export function ExpenseForm({
           error={errors.categoryId?.message}
           ref={gridRef}
         />
+
+        {/* Only when the date's period has one-offs (Dec 1). None is the default. */}
+        {oneOffs.length > 0 && (
+          <FieldShell id="expense-counts-toward" label="Counts toward (optional)" error={errors.planItemId?.message}>
+            {(describedBy) => (
+              <select
+                id="expense-counts-toward"
+                value={planItemId}
+                onChange={(e) => setValue("planItemId", e.target.value, { shouldValidate: errors.planItemId != null })}
+                aria-describedby={describedBy}
+                aria-invalid={errors.planItemId ? true : undefined}
+                className={cn(inputClassName, "h-12 appearance-auto")}
+              >
+                <option value="">None</option>
+                {oneOffs.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {`${o.name} · ${oneOffLeftText(o.planned, o.spent)}`}
+                  </option>
+                ))}
+              </select>
+            )}
+          </FieldShell>
+        )}
 
         {/* Only once there's a card (8b-3); everyone else never sees it. Cash first, picked by default. */}
         {cards.length > 0 &&

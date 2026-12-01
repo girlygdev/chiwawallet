@@ -1,7 +1,7 @@
-import type { AddSheetData, EditingTransaction } from "@/app/(app)/activity/actions";
+import type { AddSheetData, EditingTransaction, SheetOneOff } from "@/app/(app)/activity/actions";
 import { formatPeso } from "@/lib/money";
 import { formatPeriodRange, periodAt } from "@/lib/periods";
-import { budgetLeft } from "@/lib/plan";
+import { budgetLeft, oneOffImpactLine } from "@/lib/plan";
 import { editImpact, moneyInImpact, moneyOutImpact } from "@/lib/transactions";
 
 /**
@@ -82,8 +82,10 @@ export function budgetLine({
   const entry = data.budgets[categoryId];
   if (!name || !entry) return null;
 
-  // An edited expense in the same category is already in `spent`.
-  const replaced = editing?.type === "expense" && editing.categoryId === categoryId ? editing.amount : 0;
+  // An edited expense in the same category is in `spent`, unless it was
+  // linked to a plan item (Mark paid, Counts toward), which is counted there.
+  const counted = editing?.type === "expense" && editing.planItemId == null && !editing.markedPaid;
+  const replaced = counted && editing.categoryId === categoryId ? editing.amount : 0;
   const result = budgetLeft(entry.budget, entry.spent, amount, replaced);
   switch (result.kind) {
     case "none":
@@ -93,4 +95,24 @@ export function budgetLine({
     case "over":
       return { text: `${formatPeso(result.amount)} over your ${name} budget.`, over: true };
   }
+}
+
+/**
+ * The line once a one-off is picked in "Counts toward" (Dec 1), worded by
+ * oneOffImpactLine(). Null without a one-off or a valid amount. Editing an
+ * expense that already counts toward it takes its old amount out first.
+ */
+export function oneOffLine({
+  oneOff,
+  editing,
+  amount,
+}: {
+  oneOff: SheetOneOff | undefined;
+  editing: EditingTransaction | null;
+  /** Centavos, or null while the amount isn't valid. */
+  amount: number | null;
+}): { text: string; over: boolean } | null {
+  if (!oneOff || amount == null) return null;
+  const replaced = editing?.planItemId === oneOff.id ? editing.amount : 0;
+  return oneOffImpactLine({ name: oneOff.name, planned: oneOff.planned, spent: oneOff.spent, amount, replaced });
 }

@@ -160,7 +160,7 @@ describe("Safe to spend (6c, dashboard.md §1)", () => {
     ...fields,
   });
 
-  it("still due is this period's unpaid bills, savings, debts and one-offs", () => {
+  it("still due is this period's unpaid bills, savings and debts", () => {
     const items = [
       item(100_000), // a bill
       item(400_000), // a debt payment
@@ -179,6 +179,19 @@ describe("Safe to spend (6c, dashboard.md §1)", () => {
       { tickable: true, paid_at: null, planned_amount: 100_000, on_card: false },
     ];
     expect(stillDueTotal(items)).toBe(350_000);
+  });
+
+  it("counts what's left of a one-off target, paid or not (Dec 1)", () => {
+    const items = [
+      { tickable: true, paid_at: null, planned_amount: 250_000 },
+      // Gift ₱5,000 with ₱1,800 spent toward it: ₱3,200 is still held back.
+      { tickable: false, paid_at: null, planned_amount: 500_000, left: 320_000 },
+      // Ticked before one-offs became targets: what's left still counts.
+      { tickable: false, paid_at: "2026-11-20T00:00:00Z", planned_amount: 200_000, left: 50_000 },
+      // Passed its target: nothing left.
+      { tickable: false, paid_at: null, planned_amount: 100_000, left: 0 },
+    ];
+    expect(stillDueTotal(items)).toBe(620_000);
   });
 
   it("is cash now minus still due", () => {

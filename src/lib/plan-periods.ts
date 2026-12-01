@@ -44,6 +44,7 @@ import {
   paydayWins,
   groupProgress,
   isTickable,
+  oneOffLeft,
   itemDueOn,
   itemStatus,
   spendingActuals,
@@ -226,18 +227,11 @@ export async function openPlanPeriod(supabase: Client, budget: Budget, requested
   const paidAmountOf = new Map(payments!.map((p) => [p.plan_item_id, p.amount]));
 
   const groupOf = new Map(sources.categoryGroups);
-  // What's been spent against each budget and starter line (6e).
+  // What's been spent against each budget, starter line and one-off target (6e, Dec 1).
   const spent = spendingActuals(
-    // Spending budgets and starter lines: recurring or starter, with no source.
+    // Spending budgets, starter lines and one-offs: no source, bill, pot or debt.
     items!
-      .filter(
-        (i) =>
-          (i.origin === "recurring" || i.origin === "starter") &&
-          !i.income_source_id &&
-          !i.bill_id &&
-          !i.pot_id &&
-          !i.debt_id,
-      )
+      .filter((i) => !i.income_source_id && !i.bill_id && !i.pot_id && !i.debt_id)
       .map((i) => ({
         id: i.id,
         origin: i.origin as PlanOrigin,
@@ -281,10 +275,11 @@ export async function openPlanPeriod(supabase: Client, budget: Budget, requested
       pot: sources.pots.find((p) => p.id === item.pot_id),
       debt,
     });
-    const paidOn = item.paid_at != null ? (paidOnOf.get(item.id) ?? null) : null;
+    // A one-off ticked before it became a target (Dec 1) keeps its "Needed by" line.
+    const paidOn = item.paid_at != null && isTickable({ section }) ? (paidOnOf.get(item.id) ?? null) : null;
     const tickable = isTickable({ section });
     const dueOn = tickable ? itemDueOn(shaped, { period, schedule, bill, debt }) : null;
-    // Ticked items: what was paid. Budgets and starter lines: spent, below.
+    // Ticked items: what was paid. Budgets, starter lines and one-offs: spent, above.
     const actual = future ? null : tickable ? (item.paid_at != null ? (paidAmountOf.get(item.id) ?? 0) : 0) : (spent[item.id] ?? 0);
     // A bill on a card (Nov 28): "Due Dec 10 · BPI card".
     const card = billCard(bill, sources.debts);
@@ -411,9 +406,11 @@ export type CurrentItem = {
   varies: boolean;
   /** A bill charged to a card (Nov 28): not in Safe to spend while unpaid. */
   on_card: boolean;
-  /** Spending budgets and starter lines (7a): spent so far and the bar, as on the Plan (6e). */
+  /** Spending budgets, starter lines and one-offs (7a, Dec 1): spent so far and the bar, as on the Plan (6e). */
   spent: number | null;
   bar: ReturnType<typeof budgetBar> | null;
+  /** One-off targets only (Dec 1): what's left of the target, which Safe to spend holds back. */
+  left: number | null;
   /** An unpaid debt payment (7c): what the debt will owe after it, for "₱4,000 left after this". */
   leftAfter: number | null;
 };
@@ -471,7 +468,8 @@ export async function openCurrentPlan(
   if (expensesError) fail("load this period's spending", expensesError);
   const spentOf = spendingActuals(
     data!
-      .filter((i) => (i.origin === "recurring" || i.origin === "starter") && !i.income_source_id && !i.bill_id && !i.pot_id && !i.debt_id)
+      // Budgets, starter lines and one-off targets (Dec 1): no source, bill, pot or debt.
+      .filter((i) => !i.income_source_id && !i.bill_id && !i.pot_id && !i.debt_id)
       .map((i) => ({ id: i.id, origin: i.origin as PlanOrigin, category_id: i.category_id, budget_group: i.budget_group as BudgetGroup | null })),
     expenses!,
     Object.fromEntries(sources?.categoryGroups ?? []),
@@ -485,6 +483,8 @@ export async function openCurrentPlan(
     const section = planSection({ ...i, origin, group });
     const bill = sources?.bills.find((b) => b.id === i.bill_id);
     const debt = sources?.debts.find((d) => d.id === i.debt_id);
+    // Measured by spending, with a bar: budgets, starter lines and one-offs (Dec 1).
+    const target = section === "spending" || section === "one_off";
     return {
       ...i,
       paidOn: payment?.date ?? null,
@@ -494,8 +494,9 @@ export async function openCurrentPlan(
       dueOn: itemDueOn({ ...i, origin }, { period, schedule, bill, debt }),
       varies: (bill?.amount_varies ?? false) || debt?.payment_type === "card",
       on_card: billCard(bill, sources?.debts ?? []) != null,
-      spent: section === "spending" ? (spentOf[i.id] ?? 0) : null,
-      bar: section === "spending" ? budgetBar(i.planned_amount, spentOf[i.id] ?? 0) : null,
+      spent: target ? (spentOf[i.id] ?? 0) : null,
+      bar: target ? budgetBar(i.planned_amount, spentOf[i.id] ?? 0) : null,
+      left: section === "one_off" ? oneOffLeft(i.planned_amount, spentOf[i.id] ?? 0) : null,
       leftAfter: debt && i.paid_at == null ? debtLeftAfter(debtLeft(debt), i.planned_amount) : null,
     };
   });

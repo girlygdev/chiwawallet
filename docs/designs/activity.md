@@ -76,9 +76,10 @@ A bottom sheet on mobile: white, 28px top corners, a grab handle and a close but
 | --- | --- |
 | Amount | Label "Amount", ₱ in Fredoka 36px `text-3`, the number in Fredoka 56px, `inputmode="decimal"`, focused on open |
 | Category | A 3-column grid of the 5 most-used categories plus **More** (dashed, opens the category picker). Each tile has a 36px icon and a 12px weight 800 name; selected has a 2px `green-600` border and `mint` fill |
+| Counts toward (optional, added Dec 1) | A dropdown of the one-off items planned for the date's period: "None" (default), then "Gift · ₱3,200 left". Only shown when that period has one-offs: the current period when adding, the row's own period when editing. Hidden on a payment made with Mark paid (its link stays). A date in another period clears it |
 | Date | 46px button, "Today, Nov 20", opens a date picker. It can't be in the future, and it must be within an open period |
 | Note (optional) | 46px text input, e.g. "Lunch" |
-| Impact line | `mint` note: "Food budget: ₱2,580 left after this." If it goes over: yellow, "₱120 over your Food budget." If the category has no budget: "No Food budget yet. Set one in Plan to see what's left." |
+| Impact line | `mint` note: "Food budget: ₱2,580 left after this." If it goes over: yellow, "₱120 over your Food budget." If the category has no budget: "No Food budget yet. Set one in Plan to see what's left." With a one-off picked in Counts toward: "Gift: ₱2,000 left of ₱5,000 after this.", or yellow "₱400 over your Gift plan." An expense that counts toward a one-off doesn't count toward its category's budget |
 | Save | Hero sticker button **Save expense** (56px) |
 
 - **Goal:** log an expense in 10 seconds or less: amount → category → Save. Date and note are optional.

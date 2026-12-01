@@ -825,12 +825,53 @@ export function paidOnDate(today: string, period: { start: string; end: string; 
 }
 
 /**
- * Whether an item gets a tick button: bills, debt payments, savings and
- * one-offs. Income has I got paid; spending budgets and starter lines are
- * measured by what's spent. The same rule as mark_plan_item_paid() (6a).
+ * Whether an item gets a tick button: bills, debt payments and savings.
+ * Income has I got paid; spending budgets, starter lines and one-off targets
+ * (owner, Dec 1) are measured by what's spent. The same rule as
+ * mark_plan_item_paid() (6a, changed in 20261201100000_one_off_targets.sql).
  */
 export function isTickable(item: { section: PlanSection }): boolean {
-  return item.section !== "income" && item.section !== "spending";
+  return item.section === "bills" || item.section === "debts" || item.section === "savings";
+}
+
+/**
+ * A one-off target's "left" (owner, Dec 1): the target less what's been
+ * spent toward it, never below ₱0. What Safe to spend still holds back.
+ */
+export function oneOffLeft(planned: number, spent: number): number {
+  return Math.max(planned - spent, 0);
+}
+
+/** A "Counts toward" choice's words (Dec 1): "₱3,200 left" or "₱400 over". */
+export function oneOffLeftText(planned: number, spent: number): string {
+  const left = planned - spent;
+  return left >= 0 ? `${formatPeso(left)} left` : `${formatPeso(-left)} over`;
+}
+
+/**
+ * The add sheet's line once a one-off is picked in "Counts toward" (Dec 1):
+ * "Gift: ₱2,000 left of ₱5,000 after this." or "₱400 over your Gift plan."
+ * (`over`: shown in yellow). `replaced`: editing an expense already counted
+ * toward it (its old amount), as budgetLeft().
+ */
+export function oneOffImpactLine({
+  name,
+  planned,
+  spent,
+  amount,
+  replaced = 0,
+}: {
+  name: string;
+  planned: number;
+  spent: number;
+  amount: number;
+  replaced?: number;
+}): { text: string; over: boolean } {
+  const result = budgetLeft(planned, spent, amount, replaced);
+  // budgetLeft() only says "none" without a budget; a one-off always has one.
+  if (result.kind === "over") return { text: `${formatPeso(result.amount)} over your ${name} plan.`, over: true };
+  const left = result.kind === "left" ? result.amount : 0;
+  return { text: `${name}: ${formatPeso(left)} left of ${formatPeso(planned)} after this.`, over: false };
 }
 
 // ---------------------------------------------------------------------------
@@ -919,11 +960,15 @@ export function dueList<T extends { dueOn: string | null; paid_at: string | null
 // ---------------------------------------------------------------------------
 
 /**
- * What's been spent against each spending budget and starter line this
- * period. A budget: its category's expenses. A starter line (no category):
- * its group's categories that have no budget of their own (owner, Nov 26).
- * Payments made through a plan item (Mark paid, a ticked bill) are counted
- * on that item, never here. `expenses` are the period's live expenses.
+ * What's been spent against each spending budget, starter line and one-off
+ * target this period. A budget: its category's expenses. A starter line (no
+ * category): its group's categories that have no budget of their own
+ * (owner, Nov 26). A one-off (owner, Dec 1): the expenses that count toward
+ * it ("Counts toward", `plan_item_id`), whatever their category. Payments
+ * made through a plan item (Mark paid, a ticked bill) are counted on that
+ * item, never against a budget. `expenses` are the period's live expenses;
+ * the caller passes only budgets, starter lines and one-offs with no bill,
+ * pot or debt.
  */
 export function spendingActuals(
   items: { id: string; origin: PlanOrigin; category_id: string | null; budget_group: BudgetGroup | null }[],
@@ -931,9 +976,16 @@ export function spendingActuals(
   groupOf: Record<string, string | null>,
 ): Record<string, number> {
   const unplanned = expenses.filter((e) => e.plan_item_id == null);
-  const budgeted = new Set(items.filter((i) => i.category_id != null).map((i) => i.category_id));
+  const isOneOff = (i: { origin: PlanOrigin }) => i.origin === "one_off" || i.origin === "assigned";
+  // Only spending budgets take their category away from a starter line; a
+  // one-off's category doesn't (its spending is picked by hand).
+  const budgeted = new Set(items.filter((i) => i.category_id != null && !isOneOff(i)).map((i) => i.category_id));
   const result: Record<string, number> = {};
   for (const item of items) {
+    if (isOneOff(item)) {
+      result[item.id] = expenses.filter((e) => e.plan_item_id === item.id).reduce((sum, e) => sum + e.amount, 0);
+      continue;
+    }
     const counts = item.category_id
       ? (e: { category_id: string }) => e.category_id === item.category_id
       : (e: { category_id: string }) => !budgeted.has(e.category_id) && groupOf[e.category_id] === item.budget_group;
