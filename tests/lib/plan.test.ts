@@ -362,6 +362,12 @@ describe("planSummary", () => {
     expect(s.sections).toEqual({ bills: 270_000, debts: 400_000, savings: 500_000, spending: 950_000, one_off: 250_000 });
   });
 
+  it("accounts added this period are money for it, but not income for the split (Dec 1)", () => {
+    const s = planSummary({ items, income: 2_500_000, carriedIn: 500_000, added: 1_000_000, targets });
+    expect(s).toMatchObject({ moneyForPeriod: 4_000_000, notAssigned: 1_630_000 });
+    expect(s.split.needs.share).toBe(0.508);
+  });
+
   it("measures each group's planned share of this payday's income against its target", () => {
     const { split } = planSummary({ items, income: 2_500_000, carriedIn: 500_000, targets });
     expect(split.needs).toEqual({ planned: 1_270_000, share: 0.508, target: 0.5 });
@@ -1310,6 +1316,20 @@ describe("carry-over (6g)", () => {
     ]);
     // A starting balance carries all the way through.
     expect(carryForward(100_000, periods).map((p) => p.leftover)).toEqual([600_000, -200_000, 100_000]);
+  });
+
+  it("an account added during a period is that period's money, and carries on from there (Dec 1)", () => {
+    expect(carryOver(0, [row("income", 2_500_000), row("expense", 2_000_000)], 1_000_000)).toMatchObject({
+      money: 3_500_000,
+      leftover: 1_500_000,
+    });
+    const periods = [
+      [row("income", 2_500_000), row("expense", 2_000_000)],
+      [row("income", 2_500_000), row("expense", 2_500_000)],
+    ];
+    // BPI with ₱10,000, added in the second period.
+    expect(carryForward(0, periods, [0, 1_000_000]).map((p) => p.leftover)).toEqual([500_000, 1_500_000]);
+    expect(carryForward(0, periods)).toEqual(carryForward(0, periods, [0, 0]));
   });
 
   it("agrees with the Dashboard across three periods: carry-in, and leftover = cash now", () => {

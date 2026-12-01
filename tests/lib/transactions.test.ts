@@ -121,6 +121,11 @@ describe("cashOnHand", () => {
   it("skips deleted rows", () => {
     expect(cashOnHand(500_000, [deleted])).toBe(500_000);
   });
+
+  it("adds accounts' starting balances: new money from the day they're added (Dec 1)", () => {
+    expect(cashOnHand(500_000, [lunch], 1_000_000)).toBe(1_482_000);
+    expect(cashOnHand(null, [], 1_000_000)).toBe(1_000_000);
+  });
 });
 
 describe("moneyOutImpact", () => {

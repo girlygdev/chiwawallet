@@ -88,6 +88,7 @@ async function PlanContent({ searchParams }: { searchParams: Promise<{ start?: s
     items: plan.items,
     income: plan.income,
     carriedIn: plan.carriedIn,
+    added: plan.added,
     carryLabel,
     summary: plan.summary,
     future: plan.future,
@@ -140,13 +141,13 @@ async function PlanContent({ searchParams }: { searchParams: Promise<{ start?: s
         {empty && !editStart ? (
           // Ended with nothing planned: what came in, then a plain line (7f).
           <div className="flex flex-col gap-5 md:max-w-2xl">
-            <PlanSummary summary={plan.summary} income={plan.income} carriedIn={plan.carriedIn} empty />
+            <PlanSummary summary={plan.summary} income={plan.income} carriedIn={plan.carriedIn} added={plan.added} empty />
             <PlanGroups {...groups} moneyInOnly />
             <NothingPlanned />
           </div>
         ) : empty ? (
           <div className="flex flex-col gap-5 md:max-w-2xl">
-            <PlanSummary summary={plan.summary} income={plan.income} carriedIn={plan.carriedIn} empty />
+            <PlanSummary summary={plan.summary} income={plan.income} carriedIn={plan.carriedIn} added={plan.added} empty />
             <BudgetGuideCard pay={plan.pay} starter={plan.starter} targets={budget} />
             <PlanGroups {...groups} moneyInOnly />
             <BuildRows addOneOff={editStart && addOneOffHref(editStart)} setBudget={editStart && setBudgetHref(editStart)} />
@@ -155,7 +156,7 @@ async function PlanContent({ searchParams }: { searchParams: Promise<{ start?: s
           <>
             {/* Mobile: the summary card and the group sections. */}
             <div className="flex flex-col gap-5 md:hidden">
-              <PlanSummary summary={plan.summary} income={plan.income} carriedIn={plan.carriedIn} assignHref={assignHref} />
+              <PlanSummary summary={plan.summary} income={plan.income} carriedIn={plan.carriedIn} added={plan.added} assignHref={assignHref} />
               {/* The group budgets, new on phones in 7i. */}
               <PlannedSplit split={plan.summary.split} income={plan.income} targets={budget} />
               <PlanGroups {...groups} />
@@ -165,7 +166,7 @@ async function PlanContent({ searchParams }: { searchParams: Promise<{ start?: s
             <div className="hidden flex-col gap-5 md:flex">
               <PlanStats
                 moneyForPeriod={plan.summary.moneyForPeriod}
-                incomeLine={incomeLine(plan.income, plan.carriedIn)}
+                incomeLine={incomeLine(plan.income, plan.carriedIn, plan.added)}
                 planned={plan.summary.planned}
                 counts={planCounts(plan.items)}
                 notAssigned={plan.summary.notAssigned}
@@ -178,6 +179,7 @@ async function PlanContent({ searchParams }: { searchParams: Promise<{ start?: s
                   items={plan.items}
                   income={plan.income}
                   carriedIn={plan.carriedIn}
+                  added={plan.added}
                   carryLabel={carryLabel}
                   summary={plan.summary}
                   editStart={editStart}

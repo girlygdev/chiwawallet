@@ -17,6 +17,7 @@ export function PlanTable({
   items,
   income,
   carriedIn,
+  added = 0,
   carryLabel,
   summary,
   editStart,
@@ -28,6 +29,8 @@ export function PlanTable({
   items: PlanRow[];
   income: number;
   carriedIn: number | null;
+  /** Accounts added this period (Dec 1): a Money in row when above ₱0. */
+  added?: number;
   /** "Carried in" or "Starting balance". */
   carryLabel: { name: string; detail: string };
   summary: PlanSummary;
@@ -66,7 +69,7 @@ export function PlanTable({
         </thead>
 
         <tbody>
-          <GroupRow title="Money in" total={income + (carriedIn ?? 0)} />
+          <GroupRow title="Money in" total={income + (carriedIn ?? 0) + added} />
           {incomeRows.map((i) => (
             <ItemRow
               key={i.id}
@@ -82,6 +85,7 @@ export function PlanTable({
             detail={carryLabel.detail}
             amount={carriedIn == null ? "—" : formatPeso(carriedIn)}
           />
+          {added > 0 && <ItemRow name="New accounts" detail="Starting balances added this period" amount={formatPeso(added)} />}
         </tbody>
 
         {PLAN_SECTIONS.map(({ key, title }) => {

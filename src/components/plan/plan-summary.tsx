@@ -2,11 +2,15 @@ import Link from "next/link";
 import { formatPeso } from "@/lib/money";
 import type { PlanSummary as Summary } from "@/lib/plan";
 
-/** "₱25,000 income + ₱5,000 carried in", or for a future period "₱33,000 expected · carry-in not known yet". */
-export function incomeLine(income: number, carriedIn: number | null): string {
+/**
+ * "₱25,000 income + ₱5,000 carried in" (+ "₱10,000 from new accounts" when
+ * accounts were added this period, Dec 1), or for a future period "₱33,000
+ * expected · carry-in not known yet".
+ */
+export function incomeLine(income: number, carriedIn: number | null, added = 0): string {
   return carriedIn == null
     ? `${formatPeso(income)} expected · carry-in not known yet`
-    : `${formatPeso(income)} income + ${formatPeso(carriedIn)} carried in`;
+    : `${formatPeso(income)} income + ${formatPeso(carriedIn)} carried in${added > 0 ? ` + ${formatPeso(added)} from new accounts` : ""}`;
 }
 
 // The Plan's summary card (plan.md §3), the page's one sticker element:
@@ -16,6 +20,7 @@ export function PlanSummary({
   summary,
   income,
   carriedIn,
+  added = 0,
   empty = false,
   assignHref = null,
 }: {
@@ -23,6 +28,8 @@ export function PlanSummary({
   income: number;
   /** Empty for future periods: their carry-in isn't known yet. */
   carriedIn: number | null;
+  /** Accounts added this period (Dec 1), for the income line. */
+  added?: number;
   /** Nothing planned but income: the plain version (plan.md §5). */
   empty?: boolean;
   /** Give leftover a job (6f), while there's money left and the period hasn't ended. */
@@ -61,7 +68,7 @@ export function PlanSummary({
         </h2>
         <p className="font-display text-[26px] leading-tight font-semibold text-ink">{formatPeso(moneyForPeriod)}</p>
         <p className="text-[13px] text-text-3">
-          {incomeLine(income, carriedIn)}
+          {incomeLine(income, carriedIn, added)}
         </p>
       </div>
 

@@ -103,6 +103,7 @@ describe("dashboardNumbers (dashboard.md §1)", () => {
       periodMoney: 5_200_000,
       cashNow: 4_777_000,
       spentShare: 423_000 / 5_200_000,
+      added: 0,
     });
   });
 
@@ -295,6 +296,33 @@ describe("periodMoneyLine: This period's money stat", () => {
 
   it("shows a negative carry-in as carried over short", () => {
     expect(periodMoneyLine(n(-20_000, 2_500_000, 2_480_000))).toBe("₱25,000 income − ₱200 carried in");
+  });
+
+  it("adds accounts added this period (Dec 1)", () => {
+    const numbers = { carryIn: 500_000, income: 2_500_000, added: 1_000_000, periodMoney: 4_000_000 };
+    expect(periodMoneyLine(numbers)).toBe("₱25,000 income + ₱5,000 carried in + ₱10,000 from new accounts");
+  });
+});
+
+describe("dashboardNumbers with accounts (Dec 1)", () => {
+  // ₱5,000 opening; ₱25,000 pay; BPI added with ₱10,000 before this period,
+  // GCash with ₱1,500 during it.
+  const earlierRows = [row("income", 2_500_000)];
+  const periodRows = [row("expense", 18_000)];
+
+  it("an account added before the period is carried in; one added during it is this period's money", () => {
+    const numbers = dashboardNumbers(500_000, earlierRows, periodRows, { earlier: 1_000_000, period: 150_000 });
+    expect(numbers).toMatchObject({ carryIn: 4_000_000, added: 150_000, income: 0, periodMoney: 4_150_000 });
+    expect(numbers.cashNow).toBe(4_132_000);
+  });
+
+  it("cash now is still cashOnHand over every row and every account", () => {
+    const numbers = dashboardNumbers(500_000, earlierRows, periodRows, { earlier: 1_000_000, period: 150_000 });
+    expect(numbers.cashNow).toBe(cashOnHand(500_000, [...earlierRows, ...periodRows], 1_150_000));
+  });
+
+  it("without accounts, nothing changes", () => {
+    expect(dashboardNumbers(500_000, earlierRows, periodRows, { earlier: 0, period: 0 })).toEqual(dashboardNumbers(500_000, earlierRows, periodRows));
   });
 });
 

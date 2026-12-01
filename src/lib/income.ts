@@ -1,3 +1,4 @@
+import { type AccountStart, startingMoney } from "@/lib/accounts";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { formatPeso } from "@/lib/money";
 import { cashOnHand, periodTotals } from "@/lib/transactions";
@@ -351,6 +352,8 @@ export function startEarlyOffer(
   schedule: PaySchedule,
   today: string,
   early: EarlyStarts = {},
+  /** Accounts (Dec 1): those added before today are in the leftover; today's move with the new period. */
+  accounts: AccountStart[] = [],
 ): StartEarlyOffer | null {
   const [current, next] = nextPeriods(today, schedule, 2, early);
   if (next.firstDay !== next.start) return null;
@@ -368,7 +371,7 @@ export function startEarlyOffer(
   return {
     payday: next.start,
     pay,
-    leftover: cashOnHand(openingBalance, live.filter((r) => r.date < today) as Row[]),
+    leftover: cashOnHand(openingBalance, live.filter((r) => r.date < today) as Row[], startingMoney(accounts, { before: today })),
     movingOut: periodTotals(live.filter((r) => r.date >= today && r.date < next.start) as Row[]).moneyOut,
   };
 }

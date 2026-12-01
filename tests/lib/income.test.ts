@@ -499,6 +499,14 @@ describe("startEarlyOffer: Start my next period now (Task D3, owner Nov 28)", ()
     });
   });
 
+  it("the leftover counts accounts added before today; one added today moves with the new period (Dec 1)", () => {
+    const accounts = [
+      { starting_balance: 1_000_000, started_on: "2026-11-21" },
+      { starting_balance: 150_000, started_on: "2026-11-28" },
+    ];
+    expect(startEarlyOffer(1_000_000, rows, semi, "2026-11-28", {}, accounts)?.leftover).toBe(1_900_000);
+  });
+
   it("isn't offered before any early pay is logged", () => {
     expect(startEarlyOffer(1_000_000, rows.slice(0, 2), semi, "2026-11-28")).toBeNull();
     expect(startEarlyOffer(1_000_000, [...rows.slice(0, 2), row("income", 2_500_000, "2026-11-30", { deleted_at: "x" })], semi, "2026-11-28")).toBeNull();

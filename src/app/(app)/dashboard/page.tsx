@@ -19,7 +19,8 @@ import { PageHeader } from "@/components/shell/page-header";
 import { PageShell } from "@/components/shell/page-shell";
 import { Skeleton, SkeletonRegion } from "@/components/skeleton";
 import type { ActivityRow } from "@/lib/activity";
-import { firstDayOf, getOrCreatePeriod, loadEarlyStarts, periodOf } from "@/lib/budget-periods";
+import { startingMoney } from "@/lib/accounts";
+import { firstDayOf, getOrCreatePeriod, loadAccountStarts, loadEarlyStarts, periodOf } from "@/lib/budget-periods";
 import { checklistSteps, potStarted } from "@/lib/checklist";
 import { loadEarlyPay, loadStartEarly } from "@/lib/early-pay";
 import { isChecklistDismissed } from "@/lib/checklist-cookie";
@@ -113,7 +114,14 @@ async function DashboardBody() {
   // The generated types say `string` for type; its check constraint allows
   // only the four transaction types.
   type Rows = Parameters<typeof dashboardNumbers>[1];
-  const numbers = dashboardNumbers(budget.opening_balance, earlierRows.data as Rows, periodRows.data as Rows);
+  // Accounts' starting balances (Dec 1): carried in if added before this
+  // period, this period's money if added during it.
+  const accounts = await loadAccountStarts(supabase);
+  const firstDay = firstDayOf(row);
+  const numbers = dashboardNumbers(budget.opening_balance, earlierRows.data as Rows, periodRows.data as Rows, {
+    earlier: startingMoney(accounts, { before: firstDay }),
+    period: startingMoney(accounts, { from: firstDay }),
+  });
 
   // Safe to spend (dashboard.md §1): cash now − what's still due, from this
   // period's plan items, opened (created and synced) like the Plan does.

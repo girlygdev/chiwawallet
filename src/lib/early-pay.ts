@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { loadEarlyStarts } from "@/lib/budget-periods";
+import { loadAccountStarts, loadEarlyStarts } from "@/lib/budget-periods";
 import type { Budget } from "@/lib/current-budget";
 import { differenceInCalendarDays, format, parseISO, subDays } from "date-fns";
 import { EARLY_PAY_DAYS, earlyPay, type StartEarlyOffer, startEarlyOffer } from "@/lib/income";
@@ -84,15 +84,16 @@ export async function loadStartEarly(
   const daysAway = differenceInCalendarDays(parseISO(next.start), parseISO(today));
   if (daysAway < 1 || daysAway > EARLY_PAY_DAYS) return null;
 
-  const [rows, period] = await Promise.all([
+  const [rows, period, accounts] = await Promise.all([
     supabase.from("transactions").select("type, amount, card_id, date, deleted_at").is("deleted_at", null),
     supabase.from("budget_periods").select("id").eq("budget_id", budget.id).eq("start_date", next.start).maybeSingle(),
+    loadAccountStarts(supabase),
   ]);
   for (const result of [rows, period]) {
     if (result.error) throw new Error(`Couldn't load your periods: ${result.error.message}`, { cause: result.error });
   }
   // Early pay is saved in the next period, so it exists whenever there's an offer.
   if (!period.data) return null;
-  const offer = startEarlyOffer(budget.opening_balance, rows.data!, schedule, today, early);
+  const offer = startEarlyOffer(budget.opening_balance, rows.data!, schedule, today, early, accounts);
   return offer && { ...offer, periodId: period.data.id, oldStart: current.start, oldEnd: format(subDays(parseISO(today), 1), "yyyy-MM-dd") };
 }

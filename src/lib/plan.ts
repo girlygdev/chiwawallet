@@ -372,7 +372,7 @@ export function planSection(item: SectionItem): PlanSection {
 type GroupSplit = { planned: number; share: number; target: number };
 
 export type PlanSummary = {
-  /** Income (received, or expected if not yet in) + carried in. */
+  /** Income (received, or expected if not yet in) + carried in + accounts added this period (Dec 1). */
   moneyForPeriod: number;
   /** Every item except income. */
   planned: number;
@@ -392,12 +392,15 @@ export function planSummary({
   items,
   income,
   carriedIn,
+  added = 0,
   targets,
 }: {
   /** `card`: a payment to a credit card (8b-4), left out of the split. */
   items: (SectionItem & { planned_amount: number; card?: boolean })[];
   income: number;
   carriedIn: number;
+  /** Starting balances of accounts added this period (Dec 1): money for it, not income. */
+  added?: number;
   targets: Targets;
 }): PlanSummary {
   const sections = { bills: 0, debts: 0, savings: 0, spending: 0, one_off: 0 };
@@ -411,7 +414,7 @@ export function planSummary({
     if (!i.card) groups[i.group] += i.planned_amount;
   }
   const planned = Object.values(sections).reduce((sum, n) => sum + n, 0);
-  const moneyForPeriod = income + carriedIn;
+  const moneyForPeriod = income + carriedIn + added;
   const share = (n: number) => (income > 0 ? n / income : 0);
   const group = (key: BudgetGroup, pct: number): GroupSplit => ({ planned: groups[key], share: share(groups[key]), target: pct / 100 });
 
@@ -1198,9 +1201,14 @@ export type CarryOver = {
  * extra debt payment), so they lower the leftover; Carry adds nothing.
  * It's cash (8b-1): a purchase on a credit card uses none, its payment does.
  */
-export function carryOver(carriedIn: number, rows: MoneyRow[]): CarryOver {
+export function carryOver(
+  carriedIn: number,
+  rows: MoneyRow[],
+  /** Starting balances of accounts added during the period (startingMoney(), Dec 1): money it had. */
+  added = 0,
+): CarryOver {
   const { moneyIn, cashOut, toSavings } = periodTotals(rows);
-  const money = carriedIn + moneyIn + Math.max(-toSavings, 0);
+  const money = carriedIn + moneyIn + added + Math.max(-toSavings, 0);
   const used = cashOut + Math.max(toSavings, 0);
   const leftover = money - used;
   return { money, used, leftover, result: leftover > 0 ? "surplus" : leftover < 0 ? "overspent" : "zero" };
@@ -1208,15 +1216,17 @@ export function carryOver(carriedIn: number, rows: MoneyRow[]): CarryOver {
 
 /**
  * Carry-over across periods in order: the first starts from the opening
- * balance, and each next one from the last one's leftover.
+ * balance, and each next one from the last one's leftover. `added`: each
+ * period's accounts added (Dec 1), ₱0 where missing.
  */
 export function carryForward(
   openingBalance: number,
   periods: MoneyRow[][],
+  added: number[] = [],
 ): { carriedIn: number; leftover: number; result: CarryOver["result"] }[] {
   let carriedIn = openingBalance;
-  return periods.map((rows) => {
-    const { leftover, result } = carryOver(carriedIn, rows);
+  return periods.map((rows, i) => {
+    const { leftover, result } = carryOver(carriedIn, rows, added[i] ?? 0);
     const entry = { carriedIn, leftover, result };
     carriedIn = leftover;
     return entry;

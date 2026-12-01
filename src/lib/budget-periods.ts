@@ -1,3 +1,4 @@
+import type { AccountStart } from "@/lib/accounts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   type ActualPeriod,
@@ -28,6 +29,19 @@ export async function loadEarlyStarts(supabase: Client, budgetId: string): Promi
     throw new Error(`Couldn't load your periods: ${error.message}`, { cause: error });
   }
   return Object.fromEntries(data.map((r) => [r.start_date, r.started_early_on!]));
+}
+
+/**
+ * Every account's starting balance and the day it was added (Dec 1), removed
+ * ones included, for startingMoney(): carry-in and each period's money
+ * count them from that day. Usually a handful of rows; empty without accounts.
+ */
+export async function loadAccountStarts(supabase: Client): Promise<AccountStart[]> {
+  const { data, error } = await supabase.from("accounts").select("starting_balance, started_on");
+  if (error) {
+    throw new Error(`Couldn't load your accounts: ${error.message}`, { cause: error });
+  }
+  return data;
 }
 
 /** The day a period row actually began: started_early_on, else its payday. */

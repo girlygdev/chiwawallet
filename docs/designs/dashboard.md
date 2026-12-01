@@ -12,7 +12,7 @@ All amounts are for the selected period, in centavos, from the database. Never c
 
 | Name on screen | Formula | Example |
 | --- | --- | --- |
-| This period's money (desktop) | income received + carried in | ₱25,000 + ₱5,000 = ₱30,000 |
+| This period's money (desktop) | income received + carried in, + starting balances of accounts added this period (Dec 1: "+ ₱10,000 from new accounts"). Carried in includes accounts added before it | ₱25,000 + ₱5,000 = ₱30,000 |
 | Money out so far | expenses + savings transfers + debt payments logged this period | ₱9,450 |
 | Cash now | this period's money − money out so far | ₱20,550 |
 | Still due | unpaid plan items for bills, savings and debts, plus what's left of each one-off target (target − spent toward it, never below ₱0; Dec 1) | ₱1,000 + ₱4,000 + ₱2,000 = ₱7,000 |

@@ -108,8 +108,13 @@ export function groupByDay<T extends TransactionRow>(rows: T[]): DayGroup<T>[] {
  * Nov 23). An empty opening balance (onboarding step 3 not done) counts as ₱0.
  * Week 6's carry-over refines this.
  */
-export function cashOnHand(openingBalance: number | null, rows: Row[]): number {
-  return live(rows).reduce((cash, t) => cash + signedAmount(t), openingBalance ?? 0);
+export function cashOnHand(
+  openingBalance: number | null,
+  rows: Row[],
+  /** Accounts' starting balances in the same range (startingMoney(), Dec 1); ₱0 without accounts. */
+  added = 0,
+): number {
+  return live(rows).reduce((cash, t) => cash + signedAmount(t), (openingBalance ?? 0) + added);
 }
 
 /**

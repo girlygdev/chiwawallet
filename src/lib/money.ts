@@ -71,7 +71,9 @@ export type DashboardNumbers = {
   toSavings: number;
   /** The Dashboard's Money out: spending plus net transfers to pots (Week 4). */
   moneyOut: number;
-  /** Carry-in + income, plus net withdrawals from pots: the spend bar's whole. */
+  /** Starting balances of accounts added this period (Dec 1): new money, not income. */
+  added: number;
+  /** Carry-in + income + accounts added, plus net withdrawals from pots: the spend bar's whole. */
   periodMoney: number;
   /** What's in hand now (equals cashOnHand over every row). */
   cashNow: number;
@@ -92,16 +94,20 @@ export type DashboardNumbers = {
  *   this period (like Delete pot's "Adds ₱6,000 to this period's money"), so
  *   Money out never drops below spending and cash now = period money − money out.
  * - Safe to spend (cash now − still due) waits for plan items in Week 5.
+ * - Accounts (Dec 1): `added` is their starting balances (startingMoney()),
+ *   those added before this period (carried in) and during it (this
+ *   period's money). Without accounts both are ₱0 and nothing changes.
  */
 export function dashboardNumbers(
   openingBalance: number | null,
   earlierRows: MoneyRow[],
   periodRows: MoneyRow[],
+  added: { earlier: number; period: number } = { earlier: 0, period: 0 },
 ): DashboardNumbers {
-  const carryIn = cashOnHand(openingBalance, earlierRows);
+  const carryIn = cashOnHand(openingBalance, earlierRows, added.earlier);
   const { moneyIn, moneyOut: spending, toSavings, cashOut } = periodTotals(periodRows);
   const moneyOut = spending + Math.max(toSavings, 0);
-  const periodMoney = carryIn + moneyIn + Math.max(-toSavings, 0);
+  const periodMoney = carryIn + moneyIn + added.period + Math.max(-toSavings, 0);
   const spentShare = periodMoney > 0 ? Math.min(1, moneyOut / periodMoney) : moneyOut > 0 ? 1 : 0;
   return {
     carryIn,
@@ -109,6 +115,7 @@ export function dashboardNumbers(
     spending,
     toSavings,
     moneyOut,
+    added: added.period,
     periodMoney,
     // Cash, not money out (8b-1): a card purchase leaves cash alone, and the
     // card's payment takes it. Without cards the two are the same.
@@ -231,8 +238,13 @@ export function spentSplit(
  * carried in", plus "+ ₱1,000 from savings" for net withdrawals from pots
  * (the rest of periodMoney). A negative carry-in reads "− ₱200 carried in".
  */
-export function periodMoneyLine(numbers: Pick<DashboardNumbers, "carryIn" | "income" | "periodMoney">): string {
-  const fromSavings = numbers.periodMoney - numbers.carryIn - numbers.income;
+export function periodMoneyLine(
+  numbers: Pick<DashboardNumbers, "carryIn" | "income" | "periodMoney"> & { added?: number },
+): string {
+  const added = numbers.added ?? 0;
+  const fromSavings = numbers.periodMoney - numbers.carryIn - numbers.income - added;
   const carried = numbers.carryIn < 0 ? ` ${MINUS} ${formatPeso(-numbers.carryIn)} carried in` : ` + ${formatPeso(numbers.carryIn)} carried in`;
-  return `${formatPeso(numbers.income)} income${carried}${fromSavings > 0 ? ` + ${formatPeso(fromSavings)} from savings` : ""}`;
+  // Accounts added this period (Dec 1): "+ ₱10,000 from new accounts".
+  const accounts = added > 0 ? ` + ${formatPeso(added)} from new accounts` : "";
+  return `${formatPeso(numbers.income)} income${carried}${accounts}${fromSavings > 0 ? ` + ${formatPeso(fromSavings)} from savings` : ""}`;
 }

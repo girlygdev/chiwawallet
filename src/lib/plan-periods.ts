@@ -2,7 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, format, parseISO } from "date-fns";
 import { chargedFor, loadCardCharges } from "@/lib/card-charges";
 import type { BillFrequency } from "@/lib/bills";
-import { type BudgetPeriod, firstDayOf, getOrCreatePeriod, loadEarlyStarts, periodOf } from "@/lib/budget-periods";
+import { type AccountStart, startingMoney } from "@/lib/accounts";
+import { type BudgetPeriod, firstDayOf, getOrCreatePeriod, loadAccountStarts, loadEarlyStarts, periodOf } from "@/lib/budget-periods";
 import type { Budget } from "@/lib/current-budget";
 import { type DebtTerms, debtLeft, debtLeftAfter, debtPaidFor } from "@/lib/debts";
 import { receivedSourceIds } from "@/lib/income";
@@ -114,6 +115,8 @@ export type OpenedPlan = {
   income: number;
   /** Cash at the start of the period; empty for future periods (plan.md §1: "—"). */
   carriedIn: number | null;
+  /** Starting balances of accounts added this period (Dec 1); ₱0 in future periods. */
+  added: number;
   /** The period before, for "Left over from Oct 30 – Nov 14". */
   previous: Period;
   summary: PlanSummary;
@@ -213,7 +216,8 @@ export async function openPlanPeriod(supabase: Client, budget: Budget, requested
 
   // Carry-in and what came in, the Dashboard's way. A future period has no
   // transactions and its carry-in isn't known until the one before closes.
-  const numbers = future ? null : dashboardNumbers(budget.opening_balance, money.earlier, money.period);
+  // Accounts added before it are carried in; those added during it are its money (Dec 1).
+  const numbers = future ? null : dashboardNumbers(budget.opening_balance, money.earlier, money.period, addedAround(money.accounts, row));
   const receivedIds = future
     ? new Set<string>()
     : receivedSourceIds(money.period, { start: period.start, paySlot: period.paySlot, first_pay_received: row.first_pay_received }, sources.incomeSources, schedule);
@@ -331,6 +335,7 @@ export async function openPlanPeriod(supabase: Client, budget: Budget, requested
     items: rows.map((r) => ({ ...r, origin: r.origin as PlanOrigin, card: isCard(r.debt_id) })),
     income,
     carriedIn: carriedIn ?? 0,
+    added: numbers?.added ?? 0,
     targets: budget,
   });
 
@@ -341,6 +346,7 @@ export async function openPlanPeriod(supabase: Client, budget: Budget, requested
     items: rows,
     income,
     carriedIn,
+    added: numbers?.added ?? 0,
     // Payday to payday, then with its real last day (shorter if this one started early).
     previous: actualPeriod(getPeriod(dayBefore(period.start), schedule), schedule, early),
     summary,
@@ -662,7 +668,8 @@ export async function closeEndedPeriods(
     .lt("date", firstDayOf(period))
     .is("deleted_at", null);
   if (rowsError) fail("load transactions", rowsError);
-  const carriedIn = cashOnHand(budget.opening_balance, rows as Parameters<typeof cashOnHand>[1]);
+  const added = addedAround(await loadAccountStarts(supabase), period);
+  const carriedIn = cashOnHand(budget.opening_balance, rows as Parameters<typeof cashOnHand>[1], added.earlier);
   const { error: carryError } = await supabase.from("budget_periods").update({ carried_in: carriedIn }).eq("id", awaiting);
   if (carryError) fail("record the carry-in", carryError);
   return { awaiting: { id: awaiting, start: period.start_date } };
@@ -692,8 +699,10 @@ export async function closePeriod(
   const all = rows as Row[];
   // From the day it began (earlier if it started early, Task D2).
   const firstDay = firstDayOf(period);
-  const carriedIn = cashOnHand(budget.opening_balance, all.filter((r) => r.date < firstDay));
-  const { leftover } = carryOver(carriedIn, all.filter((r) => r.date >= firstDay));
+  // Accounts added before it are carried in; those added during it are its money (Dec 1).
+  const added = addedAround(await loadAccountStarts(supabase), period);
+  const carriedIn = cashOnHand(budget.opening_balance, all.filter((r) => r.date < firstDay), added.earlier);
+  const { leftover } = carryOver(carriedIn, all.filter((r) => r.date >= firstDay), added.period);
 
   // The day after its last day is in the next period, even one that started early.
   const next = await getOrCreatePeriod(supabase, budget, dayAfter(period.end_date));
@@ -737,7 +746,7 @@ export async function loadPaydayData(
   old: OldPeriod,
   today: string,
 ): Promise<PaydayData> {
-  const [{ data: rows, error }, oldPlan, currentPlan] = await Promise.all([
+  const [{ data: rows, error }, oldPlan, currentPlan, accounts] = await Promise.all([
     supabase
       .from("transactions")
       .select("type, amount, deleted_at, card_id, date, pot_id, pot:savings_pots(name)")
@@ -745,6 +754,7 @@ export async function loadPaydayData(
       .is("deleted_at", null),
     openPlanPeriod(supabase, budget, old.start_date, today),
     openPlanPeriod(supabase, budget, undefined, today),
+    loadAccountStarts(supabase),
   ]);
   if (error) fail("load transactions", error);
   type Row = Parameters<typeof cashOnHand>[1][number] & { date: string; pot_id: string | null; pot: unknown };
@@ -752,7 +762,9 @@ export async function loadPaydayData(
   const all = rows as Row[];
   const oldFirstDay = firstDayOf(old);
   const inOld = all.filter((r) => r.date >= oldFirstDay);
-  const review = carryOver(cashOnHand(budget.opening_balance, all.filter((r) => r.date < oldFirstDay)), inOld);
+  // The same math as closePeriod(), accounts included (Dec 1), so the screen matches what carries.
+  const added = addedAround(accounts, old);
+  const review = carryOver(cashOnHand(budget.opening_balance, all.filter((r) => r.date < oldFirstDay), added.earlier), inOld, added.period);
 
   // The wins: payments made (on time?), spending under plan, savings.
   const ticked = oldPlan.period.start_date === old.start_date ? oldPlan.items.filter((i) => i.tickable) : [];
@@ -1049,10 +1061,25 @@ async function loadSources(supabase: Client, budget: Budget, today: string) {
 
 type MoneyRows = Parameters<typeof dashboardNumbers>[1];
 
-/** The period's transactions and every earlier one, for income and carry-in (not needed for future periods). */
+/**
+ * Accounts' starting balances around a period (Dec 1): added before its
+ * first day (carried in), and from its first day to its last (its money).
+ */
+function addedAround(accounts: AccountStart[], period: OldPeriod): { earlier: number; period: number } {
+  const firstDay = firstDayOf(period);
+  return {
+    earlier: startingMoney(accounts, { before: firstDay }),
+    period: startingMoney(accounts, { from: firstDay, before: dayAfter(period.end_date) }),
+  };
+}
+
+/**
+ * The period's transactions and every earlier one, for income and carry-in,
+ * and accounts' starting balances (Dec 1). Not needed for future periods.
+ */
 async function loadMoney(supabase: Client, row: BudgetPeriod, future: boolean) {
-  if (future) return { period: [], earlier: [] };
-  const [period, earlier] = await Promise.all([
+  if (future) return { period: [], earlier: [], accounts: [] };
+  const [period, earlier, accounts] = await Promise.all([
     supabase
       .from("transactions")
       .select("type, amount, deleted_at, card_id, income_source_id, category_id, plan_item_id")
@@ -1060,6 +1087,7 @@ async function loadMoney(supabase: Client, row: BudgetPeriod, future: boolean) {
       .is("deleted_at", null),
     // Before its first day: earlier than its payday if it started early (Task D2).
     supabase.from("transactions").select("type, amount, deleted_at, card_id").lt("date", firstDayOf(row)).is("deleted_at", null),
+    loadAccountStarts(supabase),
   ]);
   for (const result of [period, earlier]) {
     if (result.error) fail("load this period's money", result.error);
@@ -1072,6 +1100,7 @@ async function loadMoney(supabase: Client, row: BudgetPeriod, future: boolean) {
       plan_item_id: string | null;
     })[],
     earlier: earlier.data as MoneyRows,
+    accounts,
   };
 }
 

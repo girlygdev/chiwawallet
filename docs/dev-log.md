@@ -2,6 +2,23 @@
 
 Newest entry first.
 
+## 2026-12-01 · Week 8 · 2b Accounts: the money math
+- **What:** accounts' starting balances now count as money, and each account's balance can be worked out.
+  - `startingMoney(accounts, range)` (new src/lib/accounts.ts): the starting balances of accounts added in a date range. Carry-in takes those added before a period's first day; the period, those added during it.
+  - `cashOnHand`, `dashboardNumbers`, `carryOver`, `carryForward` and `planSummary` take it as one more input that defaults to ₱0, so nothing changes for anyone without accounts.
+  - Wired into the Dashboard, the Plan, closing periods (and the waiting period's carry-in), the payday screen and the start-early offer, so all of them agree.
+  - `accountBalances()`: what Cash and each account hold (starting balance + money in − money out ± transfers). Not shown anywhere yet (2f).
+  - The Dashboard's money line and the Plan's income line add "+ ₱10,000 from new accounts"; the Plan's Money in gets a "New accounts" row, only when there are some.
+- **Files:** src/lib/accounts.ts (new), transactions.ts, money.ts, plan.ts, income.ts, budget-periods.ts (`loadAccountStarts()`), early-pay.ts, plan-periods.ts; src/app/(app)/dashboard/page.tsx, plan/page.tsx; src/components/plan/plan-groups.tsx, plan-table.tsx, plan-summary.tsx; tests/lib/accounts.test.ts (new), transactions, money, plan and income tests; docs/designs/dashboard.md
+- **Decisions:**
+  - Removed accounts keep counting: their money was real in the past.
+  - New money, not income: it's left out of the 50/30/20 split's "share of income" and Activity's Money in.
+  - An account added today when the next period starts early moves with the new period, like today's spending.
+  - The mobile cash card's three small stats (Carry-in, Income, Cash now) are unchanged; left for 2f.
+- **Tests:** 15 unit tests, written first and seen failing (one existing expectation gained `added: 0`). A test checks Cash + every account = cash on hand, so transfers never make or lose money. 770 unit and 350 database tests, lint, typecheck and build pass. Not checked in a browser (no screen adds accounts yet).
+- **AI notes:** none.
+- **Next:** 2c, the Accounts screen (More → Accounts).
+
 ## 2026-12-01 · Week 8 · 2a Accounts and transfers: data model
 - **What:** the database side of accounts. Nothing visible changes yet.
   - `accounts`: name, kind (debit or e-wallet), starting balance, `started_on` (always the day it's added, Manila) and `removed_at`. Cash isn't a row: an empty `account_id` means Cash, like an empty `card_id`.

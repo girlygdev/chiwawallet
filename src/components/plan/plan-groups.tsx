@@ -65,6 +65,7 @@ export function PlanGroups({
   items,
   income,
   carriedIn,
+  added = 0,
   carryLabel,
   summary,
   future,
@@ -77,6 +78,8 @@ export function PlanGroups({
   items: PlanRow[];
   income: number;
   carriedIn: number | null;
+  /** Starting balances of accounts added this period (Dec 1): a Money in row when above ₱0. */
+  added?: number;
   carryLabel: CarryLabel;
   summary: PlanSummary;
   /** Future periods can't be paid yet, so they get no "I got paid" pill. */
@@ -95,7 +98,7 @@ export function PlanGroups({
 
   return (
     <div className="flex flex-col gap-5">
-      <Group id="money-in" title="Money in" total={income + (carriedIn ?? 0)}>
+      <Group id="money-in" title="Money in" total={income + (carriedIn ?? 0) + added}>
         <ul className={LIST}>
           {incomeRows.map((i) => (
             <li key={i.id} className={ROW}>
@@ -135,6 +138,15 @@ export function PlanGroups({
               )}
             </span>
           </li>
+          {added > 0 && (
+            <li className={ROW}>
+              <div className="flex min-w-0 flex-col">
+                <span className="font-extrabold text-ink">New accounts</span>
+                <span className="text-[13px] text-text-3">Starting balances added this period</span>
+              </div>
+              <span className="shrink-0 font-extrabold text-ink">{formatPeso(added)}</span>
+            </li>
+          )}
         </ul>
       </Group>
 
