@@ -67,6 +67,7 @@ A sideways-scrolling row of period chips, inside `<nav aria-label="Payday period
    - **ONE-OFF ITEMS:** one-off rows, or a dashed empty card ("Gifts, events, fees or anything that only happens once. Plan them here so they don't surprise you.") with an **Add one-off item** button.
      - **Changed Dec 1 (owner): one-offs are targets, not payments.** A one-off like "Gift ₱5,000" has no tick circle. It shows like a spending budget: "₱1,800 / ₱5,000", the bar and "₱3,200 left" (or "₱400 over"). What counts toward it is the expenses picked for it with **Counts toward** on the add sheet (`activity.md` §3), in any category. The group heading says "₱1,800 of ₱5,000 spent". Safe to spend holds back what's left of each one (`dashboard.md`). Expenses are never blocked when a target is passed.
      - One-offs ticked before Dec 1 became targets too: their payment counts as spent toward them.
+     - Removing a one-off (owner, Dec 1): its expenses count toward their category's budget again. They stay linked, so Undo brings the one-off back with its spending.
      - Plan savings and extra debt payments are still ticked (they show under SAVINGS and DEBT PAYMENTS).
 
 ### Tick row

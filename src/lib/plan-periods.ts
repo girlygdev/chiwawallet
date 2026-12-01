@@ -48,6 +48,7 @@ import {
   itemDueOn,
   itemStatus,
   spendingActuals,
+  unlinkRemoved,
   paidOnDate,
   planSummary,
   periodsToClose,
@@ -238,9 +239,12 @@ export async function openPlanPeriod(supabase: Client, budget: Budget, requested
         category_id: i.category_id,
         budget_group: i.budget_group as BudgetGroup | null,
       })),
-    money.period
-      .filter((t) => t.type === "expense")
-      .map((t) => ({ category_id: t.category_id, amount: t.amount, plan_item_id: t.plan_item_id })),
+    unlinkRemoved(
+      money.period
+        .filter((t) => t.type === "expense")
+        .map((t) => ({ category_id: t.category_id, amount: t.amount, plan_item_id: t.plan_item_id })),
+      items!.map((i) => i.id),
+    ),
     Object.fromEntries(sources.categoryGroups),
   );
   const rows: PlanRow[] = items!.map((item) => {
@@ -471,7 +475,8 @@ export async function openCurrentPlan(
       // Budgets, starter lines and one-off targets (Dec 1): no source, bill, pot or debt.
       .filter((i) => !i.income_source_id && !i.bill_id && !i.pot_id && !i.debt_id)
       .map((i) => ({ id: i.id, origin: i.origin as PlanOrigin, category_id: i.category_id, budget_group: i.budget_group as BudgetGroup | null })),
-    expenses!,
+    // A removed one-off's expenses count toward their category again (Dec 1).
+    unlinkRemoved(expenses!, data!.map((i) => i.id)),
     Object.fromEntries(sources?.categoryGroups ?? []),
   );
 

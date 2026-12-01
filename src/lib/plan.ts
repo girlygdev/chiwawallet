@@ -842,6 +842,18 @@ export function oneOffLeft(planned: number, spent: number): number {
   return Math.max(planned - spent, 0);
 }
 
+/**
+ * Expenses linked to a plan item that's no longer live (owner, Dec 1: a
+ * removed one-off) count as unlinked, so they go back to their category's
+ * budget. The link itself stays in the database, so Undo on the removal
+ * brings the one-off back with its spending. `liveIds`: the period's live
+ * plan items, of every kind.
+ */
+export function unlinkRemoved<T extends { plan_item_id: string | null }>(expenses: T[], liveIds: Iterable<string>): T[] {
+  const live = new Set(liveIds);
+  return expenses.map((e) => (e.plan_item_id != null && !live.has(e.plan_item_id) ? { ...e, plan_item_id: null } : e));
+}
+
 /** A "Counts toward" choice's words (Dec 1): "₱3,200 left" or "₱400 over". */
 export function oneOffLeftText(planned: number, spent: number): string {
   const left = planned - spent;

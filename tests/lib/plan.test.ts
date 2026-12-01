@@ -39,6 +39,7 @@ import {
   oneOffLeft,
   oneOffLeftText,
   oneOffImpactLine,
+  unlinkRemoved,
   paydayPreview,
   paydayWins,
   paidOnDate,
@@ -1048,6 +1049,27 @@ describe("spendingActuals (6e)", () => {
     it("an unlinked expense in the same category doesn't count toward the one-off", () => {
       expect(spendingActuals(withGift, expenses, groupOf)["gift"]).toBe(0);
     });
+  });
+});
+
+describe("unlinkRemoved: expenses whose plan item was removed (Dec 1)", () => {
+  const expenses = [
+    { category_id: "fun", amount: 120_000, plan_item_id: "gift" },
+    { category_id: "bills", amount: 54_900, plan_item_id: "netflix-item" },
+    { category_id: "food", amount: 18_000, plan_item_id: null },
+  ];
+
+  it("unlinks expenses whose item isn't live, so they count toward their category again", () => {
+    expect(unlinkRemoved(expenses, ["netflix-item"]).map((e) => e.plan_item_id)).toEqual([null, "netflix-item", null]);
+  });
+
+  it("keeps everything else as it is", () => {
+    expect(unlinkRemoved(expenses, ["gift", "netflix-item"])).toEqual(expenses);
+  });
+
+  it("a removed one-off's expense counts toward its category's budget", () => {
+    const items = [{ id: "fun-budget", origin: "recurring" as const, category_id: "fun", budget_group: null }];
+    expect(spendingActuals(items, unlinkRemoved(expenses, ["fun-budget"]), {})["fun-budget"]).toBe(120_000);
   });
 });
 

@@ -142,7 +142,7 @@ export async function getAddSheetData(): Promise<AddSheetData> {
       .limit(RECENT_EXPENSES),
     supabase
       .from("transactions")
-      .select("type, amount, deleted_at, card_id, income_source_id, category_id, plan_item_id")
+      .select("type, amount, deleted_at, card_id, income_source_id, category_id, plan_item_id, plan_item:plan_items(deleted_at)")
       .eq("period_id", period.id)
       .is("deleted_at", null),
     supabase
@@ -218,8 +218,11 @@ export async function getAddSheetData(): Promise<AddSheetData> {
     budgets: categoryBudgets(
       categories.data!,
       budgetItems.data!,
-      // Payments through a plan item (Mark paid, Counts toward) count there, as on the Plan.
-      rows.data!.filter((r) => r.type === "expense" && r.plan_item_id == null),
+      // Payments through a plan item (Mark paid, Counts toward) count there, as
+      // on the Plan, unless the item was removed (unlinkRemoved(), Dec 1).
+      rows.data!.filter(
+        (r) => r.type === "expense" && (r.plan_item_id == null || (r.plan_item as unknown as { deleted_at: string | null } | null)?.deleted_at != null),
+      ),
     ),
   };
 }

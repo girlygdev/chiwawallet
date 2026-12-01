@@ -2,6 +2,14 @@
 
 Newest entry first.
 
+## 2026-12-01 · Week 8 · Fix: a removed one-off's expenses go back to their category
+- **What:** answers the open question from the one-off targets entry. Removing a one-off that had expenses counted toward it left them counting nowhere. Now they count toward their category's budget again, on the Plan, the Dashboard and the add sheet's budget line.
+- **Files:** src/lib/plan.ts (`unlinkRemoved()`), src/lib/plan-periods.ts, src/app/(app)/activity/actions.ts, tests/lib/plan.test.ts, docs/designs/plan.md
+- **Decisions:** owner: unlink them. Done in the math, not the database: the link stays, so Undo on Remove from plan brings the one-off back with its spending. Editing such an expense clears the link (the removed one-off isn't offered).
+- **Tests:** 3 unit tests, written first and seen failing. 755 unit tests, lint and typecheck pass.
+- **AI notes:** none.
+- **Next:** 2a, the accounts data model.
+
 ## 2026-12-01 · Week 8 · One-off items become targets
 - **What:** one-offs like "Gift ₱5,000" are targets now, not payments. The tick circle is gone; the row shows "₱1,800 / ₱5,000", a bar and "₱3,200 left" (or "₱400 over"), like a spending budget. The expense sheet gets an optional **Counts toward** dropdown listing the date's period's one-offs, so several expenses in any category can count toward one. Safe to spend holds back what's left of each target. Bills, debt payments and savings are still ticked.
 - **Files:** supabase/migrations/20261201100000_one_off_targets.sql; src/lib/plan.ts (`isTickable`, `spendingActuals`, `oneOffLeft`, `oneOffLeftText`, `oneOffImpactLine`), src/lib/money.ts (`stillDueTotal`), src/lib/plan-periods.ts, src/lib/validation/transaction.ts; src/app/(app)/activity/actions.ts, src/app/(app)/dashboard/page.tsx; src/components/plan/plan-groups.tsx, src/components/transactions/expense-form.tsx, sheet-impact.ts; tests/lib/plan, money and validation/transaction tests, tests/db/mark-paid.test.ts, tests/db/one-off-targets.test.ts (new); docs/mvp-brief.md, docs/designs/plan.md, activity.md, dashboard.md.
