@@ -41,6 +41,13 @@ const amountField = () =>
     })
     .refine((centavos) => centavos > 0, "Enter an amount above ₱0.");
 
+/** An account (task 2d): its id, or "" for Cash (null). */
+const accountField = () =>
+  z
+    .union([z.uuid("Pick Cash or one of your accounts."), z.literal("")])
+    .optional()
+    .transform((id) => (id ? id : null));
+
 /** A real day, not in the future, and not before the first period. */
 const dateField = ({ today, firstPeriodStart, earlyPayday = null }: DateLimits) =>
   // <input type="date"> gives "YYYY-MM-DD", or "" when empty.
@@ -91,8 +98,14 @@ export function transactionSchemaFor(limits: DateLimits) {
         .union([z.uuid("Pick one of this payday's one-off items."), z.literal("")])
         .optional()
         .transform((id) => (id ? id : null)),
+      // "Paid with" an account (task 2d): its id, or empty for Cash. Whether
+      // it's the user's own open account is checked on the server.
+      accountId: accountField(),
     })
     .superRefine((v, ctx) => {
+      if (v.accountId != null && v.cardId != null) {
+        ctx.addIssue({ code: "custom", path: ["accountId"], message: "Pick one: Cash, an account or a card." });
+      }
       if (v.cardId != null && v.type !== "expense") {
         ctx.addIssue({ code: "custom", path: ["cardId"], message: "Only an expense can be paid with a card." });
       }
@@ -126,18 +139,21 @@ export function incomeSchemaFor(limits: DateLimits) {
       source: z.string().refine((s) => s === ONE_TIME || z.uuid().safeParse(s).success, "Pick where it's from."),
       name: z.string().trim().max(100, "Keep the name to 100 characters or fewer.").optional(),
       date: dateField(limits),
+      // "Received in" (task 2d): an account, or empty for Cash.
+      accountId: accountField(),
     })
     .superRefine((v, ctx) => {
       if (v.source === ONE_TIME && !v.name) {
         ctx.addIssue({ code: "custom", path: ["name"], message: "Name it, like 13th month pay." });
       }
     })
-    .transform(({ amount, source, name, date }) => ({
+    .transform(({ amount, source, name, date, accountId }) => ({
       amount,
       incomeSourceId: source === ONE_TIME ? null : source,
       // A source's pay has no note; its name shows instead.
       note: source === ONE_TIME ? name! : null,
       date,
+      accountId,
     }));
 }
 

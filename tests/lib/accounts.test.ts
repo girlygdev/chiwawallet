@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountBalances, accountKindLabel, canEditStartingBalance, startingBalanceLine, startingMoney, totalHeld } from "@/lib/accounts";
+import { accountBalances, accountKindLabel, canEditStartingBalance, startingBalanceLine, startingMoney, totalHeld, accountImpactLine } from "@/lib/accounts";
 import { cashOnHand } from "@/lib/transactions";
 
 // Accounts' money math (owner, Dec 1; task 2b). Cash is the budget's opening
@@ -105,5 +105,20 @@ describe("totalHeld (accounts.md §2)", () => {
   it("is Cash plus every account", () => {
     expect(totalHeld({ cash: 632_000, accounts: { bpi: 2_600_000, gcash: -50_000 } })).toBe(3_182_000);
     expect(totalHeld({ cash: 0, accounts: {} })).toBe(0);
+  });
+});
+
+describe("accountImpactLine: an account's balance before → after (task 2d)", () => {
+  it("money out of an account", () => {
+    expect(accountImpactLine({ name: "BPI", balance: 800_000, change: -18_000 })).toBe("BPI: ₱8,000 → ₱7,820");
+  });
+
+  it("money into an account", () => {
+    expect(accountImpactLine({ name: "GCash", balance: 200_000, change: 2_500_000 })).toBe("GCash: ₱2,000 → ₱27,000");
+  });
+
+  it("editing a row already on it takes its old effect out first", () => {
+    // A ₱180 expense on BPI becomes ₱250: the balance already has −₱180 in it.
+    expect(accountImpactLine({ name: "BPI", balance: 782_000, change: -25_000, replaced: -18_000 })).toBe("BPI: ₱7,820 → ₱7,750");
   });
 });

@@ -77,6 +77,7 @@ A bottom sheet on mobile: white, 28px top corners, a grab handle and a close but
 | Amount | Label "Amount", ₱ in Fredoka 36px `text-3`, the number in Fredoka 56px, `inputmode="decimal"`, focused on open |
 | Category | A 3-column grid of the 5 most-used categories plus **More** (dashed, opens the category picker). Each tile has a 36px icon and a 12px weight 800 name; selected has a 2px `green-600` border and `mint` fill |
 | Counts toward (optional, added Dec 1) | A dropdown of the one-off items planned for the date's period: "None" (default), then "Gift · ₱3,200 left". Only shown when that period has one-offs: the current period when adding, the row's own period when editing. Hidden on a payment made with Mark paid (its link stays). A date in another period clears it |
+| Paid with (added Dec 1, task 2d) | Cash, then the user's accounts, then credit cards, in one control: segmented up to four choices, a dropdown past that. Only shown once there's an account or a card. An account adds a `mint` line: "BPI: ₱8,000 → ₱7,820". Removed accounts and closed cards aren't offered, except the one the row is already on |
 | Date | 46px button, "Today, Nov 20", opens a date picker. It can't be in the future, and it must be within an open period |
 | Note (optional) | 46px text input, e.g. "Lunch" |
 | Impact line | `mint` note: "Food budget: ₱2,580 left after this." If it goes over: yellow, "₱120 over your Food budget." If the category has no budget: "No Food budget yet. Set one in Plan to see what's left." With a one-off picked in Counts toward: "Gift: ₱2,000 left of ₱5,000 after this.", or yellow "₱400 over your Gift plan." An expense that counts toward a one-off doesn't count toward its category's budget |
@@ -93,6 +94,7 @@ A bottom sheet on mobile: white, 28px top corners, a grab handle and a close but
   - Source cards show "₱25,000 expected · Nov 15", plus a "Received" tag if it's already logged this period. Freelance shows "₱8,000 expected · next on Nov 30".
   - Picking a source fills in its expected amount.
   - One-time income, with the hint "Bonus, 13th month, gift, refund, side sale", shows a **Name** field (for example "13th month pay").
+- **Received in** (added Dec 1, task 2d): Cash or one of the user's accounts, only shown once there's an account. An account adds "GCash: ₱2,000 → ₱27,000".
 - **Date received.**
 - **Impact line:** "Safe to spend goes from ₱13,550 to ₱26,050."
 - **Checkbox** (checked by default): "Help me give this money a job after saving". When checked, saving opens Give leftover a job (`plan.md`).

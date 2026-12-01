@@ -7,7 +7,9 @@ import { type Resolver, useForm, useWatch } from "react-hook-form";
 import type { AddSheetData, EditingTransaction, SaveIncomeResult, SheetSource } from "@/app/(app)/activity/actions";
 import { FormError } from "@/components/auth/form-error";
 import { SubmitButton } from "@/components/auth/submit-button";
-import { TextField } from "@/components/auth/text-field";
+import { FieldShell, inputClassName, TextField } from "@/components/auth/text-field";
+import { Segmented } from "@/components/segmented";
+import { accountImpactLine } from "@/lib/accounts";
 import { formatPeso, formatPesoInput, parsePesoInput } from "@/lib/money";
 import { formatShortDate, todayInManila } from "@/lib/periods";
 import { cn } from "@/lib/utils";
@@ -17,7 +19,10 @@ import { DateButton } from "./date-button";
 import { DeleteLink } from "./delete-link";
 import { sheetImpact } from "./sheet-impact";
 
-const FIELD_ORDER = ["amount", "source", "name", "date"] as const;
+const FIELD_ORDER = ["amount", "source", "name", "accountId", "date"] as const;
+
+/** Up to this many accounts, "Received in" is a segmented control (with Cash, four options); more, a dropdown. */
+const SEGMENTED_ACCOUNTS = 3;
 
 /** "₱25,000 expected · Nov 15" or "₱8,000 expected · next on Nov 30". */
 function sourceLine(source: SheetSource): string {
@@ -103,8 +108,9 @@ export function IncomeForm({
           // One-time income's name is its note.
           name: editing.incomeSourceId ? "" : (editing.note ?? ""),
           date: editing.date,
+          accountId: editing.accountId ?? "",
         }
-      : { amount: defaultAmount, source: defaultSource, name: "", date: today },
+      : { amount: defaultAmount, source: defaultSource, name: "", date: today, accountId: "" },
   });
 
   const amountText = useWatch({ control, name: "amount" }) ?? "";
@@ -135,6 +141,22 @@ export function IncomeForm({
   // this once the Plan exists (Week 5).
   const impact = sheetImpact({ data, editing, kind: "in", amount: validAmount, date });
 
+  // "Received in" (task 2d): open accounts, plus a removed one this row is already on.
+  const accountId = useWatch({ control, name: "accountId" }) ?? "";
+  const accounts = (data?.accounts ?? []).filter((a) => !a.removed || a.id === editing?.accountId);
+  const account = accounts.find((a) => a.id === accountId);
+  // "GCash: ₱2,000 → ₱27,000" (lib/accounts.ts).
+  const accountLine =
+    account && validAmount != null
+      ? accountImpactLine({
+          name: account.name,
+          balance: account.balance,
+          change: validAmount,
+          replaced: editing?.accountId === account.id ? editing.amount : 0,
+        })
+      : null;
+  const pickAccount = (id: string) => setValue("accountId", id, { shouldValidate: errors.accountId != null });
+
   const finish = (result: SaveIncomeResult) => {
     if (result.formError) setFormError(result.formError);
     const firstBad = FIELD_ORDER.find((f) => result.fieldErrors?.[f]);
@@ -154,6 +176,7 @@ export function IncomeForm({
       name: values.note ?? "",
       // Early pay is saved on the payday itself, so the old period stays as it was.
       date: earlyPay ? earlyPay.payday : values.date,
+      accountId: values.accountId ?? "",
     };
     startTransition(async () => finish(await onSave(input)));
   };
@@ -258,6 +281,46 @@ export function IncomeForm({
           className="h-[46px]"
           {...register("name")}
         />
+      )}
+
+      {/* "Received in" (task 2d): only once there's an account. Cash first, picked by default. */}
+      {accounts.length > 0 && (
+        <div className="flex flex-col gap-2">
+          {accounts.length <= SEGMENTED_ACCOUNTS ? (
+            <Segmented
+              name="income-received-in"
+              legend="Received in"
+              options={[{ value: "", label: "Cash" }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]}
+              value={accountId}
+              onChange={pickAccount}
+              wrap={accounts.length === SEGMENTED_ACCOUNTS}
+              error={errors.accountId?.message}
+            />
+          ) : (
+            <FieldShell id="income-received-in" label="Received in" error={errors.accountId?.message}>
+              {(describedBy) => (
+                <select
+                  id="income-received-in"
+                  value={accountId}
+                  onChange={(e) => pickAccount(e.target.value)}
+                  aria-describedby={describedBy}
+                  aria-invalid={errors.accountId ? true : undefined}
+                  className={cn(inputClassName, "h-12 appearance-auto")}
+                >
+                  <option value="">Cash</option>
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </FieldShell>
+          )}
+          <div aria-live="polite">
+            {accountLine && <p className="rounded-[14px] bg-mint px-4 py-3 text-sm font-bold text-link-hover">{accountLine}</p>}
+          </div>
+        </div>
       )}
 
       {earlyPay ? (

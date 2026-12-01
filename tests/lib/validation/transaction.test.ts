@@ -25,6 +25,7 @@ describe("transactionSchemaFor", () => {
       incomeSourceId: null,
       cardId: null,
       planItemId: null,
+      accountId: null,
     });
   });
 
@@ -126,6 +127,7 @@ describe("incomeSchemaFor", () => {
       incomeSourceId: SALARY,
       note: null,
       date: "2026-11-15",
+      accountId: null,
     });
   });
 
@@ -135,6 +137,7 @@ describe("incomeSchemaFor", () => {
       incomeSourceId: null,
       note: "13th month pay",
       date: "2026-11-15",
+      accountId: null,
     });
   });
 
@@ -217,5 +220,29 @@ describe("savingsSchemaFor", () => {
     expect(result.success ? {} : Object.fromEntries(result.error.issues.map((i) => [i.path[0], i.message]))).toEqual({
       debtId: "Pick a debt.",
     });
+  });
+});
+
+describe("Paid with and Received in: accounts (task 2d)", () => {
+  const BPI = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
+  const expense = transactionSchemaFor({ today: "2026-11-20", firstPeriodStart: "2026-11-15" });
+  const valid = { type: "expense", amount: "180", categoryId: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", date: "2026-11-20" };
+
+  it("an expense keeps the account it was paid from, or null for Cash", () => {
+    expect(expense.parse({ ...valid, accountId: BPI }).accountId).toBe(BPI);
+    expect(expense.parse({ ...valid, accountId: "" }).accountId).toBeNull();
+  });
+
+  it("refuses an account and a credit card at once", () => {
+    const result = expense.safeParse({ ...valid, accountId: BPI, cardId: "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e" });
+    expect(result.error?.issues.map((i) => i.message)).toContain("Pick one: Cash, an account or a card.");
+  });
+
+  it("income keeps the account it went into, or null for Cash", () => {
+    const income = incomeSchemaFor({ today: "2026-11-20", firstPeriodStart: "2026-11-15" });
+    const base = { amount: "25,000", source: SALARY, name: "", date: "2026-11-15" };
+    expect(income.parse({ ...base, accountId: BPI }).accountId).toBe(BPI);
+    expect(income.parse({ ...base, accountId: "" }).accountId).toBeNull();
+    expect(income.safeParse({ ...base, accountId: "nope" }).success).toBe(false);
   });
 });

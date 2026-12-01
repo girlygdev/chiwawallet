@@ -10,6 +10,7 @@ import { SubmitButton } from "@/components/auth/submit-button";
 import { FieldShell, inputClassName, TextField } from "@/components/auth/text-field";
 import { CategoryForm } from "@/components/categories/category-form";
 import { Segmented } from "@/components/segmented";
+import { accountImpactLine } from "@/lib/accounts";
 import { cardImpactLine } from "@/lib/cards";
 import { formatPesoInput, parsePesoInput } from "@/lib/money";
 import { todayInManila } from "@/lib/periods";
@@ -27,9 +28,9 @@ import { DateButton } from "./date-button";
 import { DeleteLink } from "./delete-link";
 import { budgetLine, oneOffLine, sheetImpact } from "./sheet-impact";
 
-const FIELD_ORDER = ["amount", "categoryId", "planItemId", "cardId", "date", "note"] as const;
+const FIELD_ORDER = ["amount", "categoryId", "planItemId", "cardId", "accountId", "date", "note"] as const;
 
-/** Up to this many cards, "Paid with" is a segmented control (with Cash, four options); more, a dropdown. */
+/** Up to this many accounts and cards, "Paid with" is a segmented control (with Cash, four options); more, a dropdown. */
 const SEGMENTED_CARDS = 3;
 
 /** What the sheet shows: the form, the category picker, or New category (3h-3). */
@@ -108,9 +109,10 @@ export function ExpenseForm({
           date: editing.date,
           note: editing.note ?? "",
           cardId: editing.cardId ?? "",
+          accountId: editing.accountId ?? "",
           planItemId: editing.planItemId ?? "",
         }
-      : { type: "expense", amount: defaultAmount, categoryId: "", date: today, note: "", cardId: "", planItemId: "" },
+      : { type: "expense", amount: defaultAmount, categoryId: "", date: today, note: "", cardId: "", accountId: "", planItemId: "" },
   });
 
   const amountText = useWatch({ control, name: "amount" }) ?? "";
@@ -160,7 +162,38 @@ export function ExpenseForm({
           replaced: editing?.cardId === card.id ? editing.amount : 0,
         })
       : null;
-  const pickCard = (id: string) => setValue("cardId", id, { shouldValidate: errors.cardId != null });
+
+  // Accounts (task 2d): open ones, plus a removed one this expense is already on.
+  const accountId = useWatch({ control, name: "accountId" }) ?? "";
+  const accounts = (data?.accounts ?? []).filter((a) => !a.removed || a.id === editing?.accountId);
+  const account = accounts.find((a) => a.id === accountId);
+  // "BPI: ₱8,000 → ₱7,820" (lib/accounts.ts).
+  const accountLine =
+    account && validAmount != null
+      ? accountImpactLine({
+          name: account.name,
+          balance: account.balance,
+          change: -validAmount,
+          replaced: editing?.accountId === account.id ? -editing.amount : 0,
+        })
+      : null;
+
+  // One "Paid with" control for Cash, accounts and cards. Its value says
+  // which: "" (Cash), "account:<id>" or "card:<id>"; picking one fills in
+  // accountId or cardId and empties the other.
+  const paidWith = cardId ? `card:${cardId}` : accountId ? `account:${accountId}` : "";
+  const paidWithOptions = [
+    { value: "", label: "Cash" },
+    ...accounts.map((a) => ({ value: `account:${a.id}`, label: a.name })),
+    ...cards.map((c) => ({ value: `card:${c.id}`, label: c.name })),
+  ];
+  const paidWithError = errors.cardId?.message ?? errors.accountId?.message;
+  const pickPaidWith = (value: string) => {
+    const [kind, id = ""] = value.split(":");
+    const revalidate = { shouldValidate: paidWithError != null };
+    setValue("cardId", kind === "card" ? id : "", revalidate);
+    setValue("accountId", kind === "account" ? id : "", revalidate);
+  };
 
   const finish = (result: SaveExpenseResult) => {
     if (result.formError) setFormError(result.formError);
@@ -182,6 +215,7 @@ export function ExpenseForm({
       date: values.date,
       note: values.note ?? "",
       cardId: values.cardId ?? "",
+      accountId: values.accountId ?? "",
       planItemId: values.planItemId ?? "",
     };
     startTransition(async () => finish(await onSave(input)));
@@ -274,33 +308,32 @@ export function ExpenseForm({
           </FieldShell>
         )}
 
-        {/* Only once there's a card (8b-3); everyone else never sees it. Cash first, picked by default. */}
-        {cards.length > 0 &&
-          (cards.length <= SEGMENTED_CARDS ? (
+        {/* Only once there's an account or a card (8b-3, 2d); everyone else never sees it. Cash first, picked by default. */}
+        {paidWithOptions.length > 1 &&
+          (paidWithOptions.length <= SEGMENTED_CARDS + 1 ? (
             <Segmented
               name="expense-paid-with"
               legend="Paid with"
-              options={[{ value: "", label: "Cash" }, ...cards.map((c) => ({ value: c.id, label: c.name }))]}
-              value={cardId}
-              onChange={pickCard}
-              wrap={cards.length === SEGMENTED_CARDS}
-              error={errors.cardId?.message}
+              options={paidWithOptions}
+              value={paidWith}
+              onChange={pickPaidWith}
+              wrap={paidWithOptions.length === SEGMENTED_CARDS + 1}
+              error={paidWithError}
             />
           ) : (
-            <FieldShell id="expense-paid-with" label="Paid with" error={errors.cardId?.message}>
+            <FieldShell id="expense-paid-with" label="Paid with" error={paidWithError}>
               {(describedBy) => (
                 <select
                   id="expense-paid-with"
-                  value={cardId}
-                  onChange={(e) => pickCard(e.target.value)}
+                  value={paidWith}
+                  onChange={(e) => pickPaidWith(e.target.value)}
                   aria-describedby={describedBy}
-                  aria-invalid={errors.cardId ? true : undefined}
+                  aria-invalid={paidWithError ? true : undefined}
                   className={cn(inputClassName, "h-12 appearance-auto")}
                 >
-                  <option value="">Cash</option>
-                  {cards.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
+                  {paidWithOptions.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
                     </option>
                   ))}
                 </select>
@@ -341,6 +374,7 @@ export function ExpenseForm({
             </p>
           )}
           {cardLine && <p className="rounded-[14px] bg-mint px-4 py-3 text-sm font-bold text-link-hover">{cardLine}</p>}
+          {accountLine && <p className="rounded-[14px] bg-mint px-4 py-3 text-sm font-bold text-link-hover">{accountLine}</p>}
         </div>
 
         <FormError message={formError} />

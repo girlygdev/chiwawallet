@@ -93,3 +93,22 @@ export function canEditStartingBalance(startedOn: string, currentFirstDay: strin
 export function totalHeld(balances: { cash: number; accounts: Record<string, number> }): number {
   return Object.values(balances.accounts).reduce((sum, b) => sum + b, balances.cash);
 }
+
+/**
+ * The add sheet's account line (task 2d): "BPI: ₱8,000 → ₱7,820". `change`
+ * is the row's effect on the account (negative for money out); `replaced`
+ * is the old effect of the row being edited, already in `balance`.
+ */
+export function accountImpactLine({
+  name,
+  balance,
+  change,
+  replaced = 0,
+}: {
+  name: string;
+  balance: number;
+  change: number;
+  replaced?: number;
+}): string {
+  return `${name}: ${formatPeso(balance)} → ${formatPeso(balance - replaced + change)}`;
+}

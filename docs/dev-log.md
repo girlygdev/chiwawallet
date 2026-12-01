@@ -2,6 +2,17 @@
 
 Newest entry first.
 
+## 2026-12-01 · Week 8 · 2d-1 Paid with and Received in: expenses and income
+- **What:** the add and edit sheet now say where the money came from or went.
+  - Expense: one **Paid with** control for Cash, accounts and credit cards (segmented up to four choices, a dropdown past that). Picking an account shows "BPI: ₱8,000 → ₱7,820".
+  - Income: **Received in**, Cash or an account, with "GCash: ₱2,000 → ₱27,000".
+  - Editing keeps the row's account, even a removed one.
+- **Files:** src/lib/accounts.ts (`accountImpactLine()`), src/lib/validation/transaction.ts (`accountId` on both schemas), src/app/(app)/activity/actions.ts (`loadSheetAccounts()`, `checkAccount()`, saving `account_id`), src/components/transactions/expense-form.tsx, income-form.tsx; tests/lib/accounts.test.ts, tests/lib/validation/transaction.test.ts; docs/designs/activity.md
+- **Decisions:** Paid with is one control (its value says "account:" or "card:"), so an expense can't be on both; the schema and database refuse that too. The server checks the account is the user's and not removed, unless the row is already on it.
+- **Tests:** 6 unit tests, written first and seen failing (three expectations gained `accountId: null`). 785 unit tests, lint and typecheck pass. Not checked in a browser.
+- **AI notes:** a sed edit matched a second `oneOffs,` line in the edit loader; caught on review and fixed.
+- **Next:** 2d-2, Paid from on savings, debt payments, bills and Mark paid.
+
 ## 2026-12-01 · Week 8 · 2c Accounts screen
 - **What:** `/accounts`, from More › MONEY on phones and the sidebar on desktop.
   - A hero with "All your money", then Cash first and each debit card and e-wallet with its balance. Removed accounts that still hold money stay listed under "Removed". A link to Debts when there are credit cards.

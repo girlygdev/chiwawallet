@@ -5,6 +5,7 @@ import { chargedFor, loadCardCharges } from "@/lib/card-charges";
 import { firstDayOf, getOrCreatePeriod, loadEarlyStarts } from "@/lib/budget-periods";
 import { type EarlyPay, loadEarlyPay } from "@/lib/early-pay";
 import { isActiveOn, receivedSourceIds, sourcePayday } from "@/lib/income";
+import { type AccountKind, accountBalances } from "@/lib/accounts";
 import { formatPeso } from "@/lib/money";
 import { type EarlyStarts, type PaySchedule, type PaySlot, scheduleFromBudget, todayInManila } from "@/lib/periods";
 import { debtLeft, debtPaid, debtPaymentSplit, type DebtTerms } from "@/lib/debts";
@@ -84,11 +85,75 @@ export type AddSheetData = {
   debts: SheetDebt[];
   /** "Paid with" on the Expense tab (8b-3): every credit card, closed ones too (an old purchase may be on one). */
   cards: SheetCard[];
+  /** "Paid with" and "Received in" (task 2d): every account with its balance, removed ones too. */
+  accounts: SheetAccountChoice[];
   /** "Counts toward" on the Expense tab (Dec 1): the current period's one-off items. */
   oneOffs: SheetOneOff[];
   /** Paid early (Nov 28): the next payday's sources not logged yet, while within 5 days of it. */
   earlyPay: EarlyPay | null;
 };
+
+/** An account in "Paid with" and "Received in" (task 2d). */
+export type SheetAccountChoice = {
+  id: string;
+  name: string;
+  kind: AccountKind;
+  /** accountBalances(): what it holds now. */
+  balance: number;
+  /** Removed accounts aren't offered, except on a row already on one. */
+  removed: boolean;
+};
+
+/**
+ * Every account with its balance (task 2d), removed ones too (an old row may
+ * be on one), by name. Balances come from every row on an account and every
+ * transfer, never stored.
+ */
+async function loadSheetAccounts(): Promise<SheetAccountChoice[]> {
+  const supabase = await createClient();
+  const [accounts, rows, transfers] = await Promise.all([
+    supabase.from("accounts").select("id, name, kind, starting_balance, started_on, removed_at").order("name"),
+    supabase.from("transactions").select("account_id, type, amount, card_id, deleted_at").not("account_id", "is", null).is("deleted_at", null),
+    supabase.from("transfers").select("from_account_id, to_account_id, amount"),
+  ]);
+  for (const result of [accounts, rows, transfers]) {
+    if (result.error) throw new Error(`Couldn't load your accounts: ${result.error.message}`, { cause: result.error });
+  }
+  if (accounts.data!.length === 0) return [];
+  // The type strings are the four transaction types (check constraint).
+  const balances = accountBalances(null, accounts.data!, rows.data as Parameters<typeof accountBalances>[2], transfers.data!);
+  return accounts.data!.map((a) => ({
+    id: a.id,
+    name: a.name,
+    // The check constraint allows only these.
+    kind: a.kind as AccountKind,
+    balance: balances.accounts[a.id] ?? 0,
+    removed: a.removed_at != null,
+  }));
+}
+
+/**
+ * "Paid with" or "Received in" (task 2d): the account must be one of the
+ * user's (RLS hides anyone else's) and not removed. A row already on a
+ * removed account can keep it when edited. The database checks it too.
+ */
+async function checkAccount(
+  accountId: string | null,
+  editingId: string | null,
+): Promise<{ fieldErrors: { accountId: string } } | { formError: string } | null> {
+  if (accountId == null) return null;
+  const supabase = await createClient();
+  const { data: account, error } = await supabase.from("accounts").select("removed_at").eq("id", accountId).maybeSingle();
+  if (error) return fail("load account", error);
+  if (!account) return { fieldErrors: { accountId: "Pick Cash or one of your accounts." } };
+  if (account.removed_at == null) return null;
+  if (editingId) {
+    const { data: row, error: rowError } = await supabase.from("transactions").select("account_id").eq("id", editingId).maybeSingle();
+    if (rowError) return fail("load the transaction", rowError);
+    if (row?.account_id === accountId) return null;
+  }
+  return { fieldErrors: { accountId: "That account was removed. Pick Cash or another account." } };
+}
 
 /** A card in "Paid with" (8b-3). */
 export type SheetCard = {
@@ -131,7 +196,7 @@ export async function getAddSheetData(): Promise<AddSheetData> {
   const today = todayInManila(new Date());
   const period = await getOrCreatePeriod(supabase, budget, today);
 
-  const [categories, recent, rows, sources, first, pots, budgetItems, potItems, earlyPay, early, oneOffs] = await Promise.all([
+  const [categories, recent, rows, sources, first, pots, budgetItems, potItems, earlyPay, early, oneOffs, accounts] = await Promise.all([
     supabase.from("categories").select("id, name, kind, budget_group, system_key, icon, color, default_budget"),
     supabase
       .from("transactions")
@@ -173,6 +238,7 @@ export async function getAddSheetData(): Promise<AddSheetData> {
     loadEarlyPay(supabase, budget, today),
     loadEarlyStarts(supabase, budget.id),
     loadOneOffs(period.id),
+    loadSheetAccounts(),
   ]);
   for (const result of [categories, recent, rows, sources, budgetItems, potItems]) {
     if (result.error) throw new Error(`Couldn't load the add sheet: ${result.error.message}`, { cause: result.error });
@@ -215,6 +281,7 @@ export async function getAddSheetData(): Promise<AddSheetData> {
     ...(await loadSheetDebts(period, schedule)),
     earlyPay,
     oneOffs,
+    accounts,
     budgets: categoryBudgets(
       categories.data!,
       budgetItems.data!,
@@ -371,6 +438,8 @@ async function writeExpense(input: TransactionFormInput, id: string | null): Pro
   }
   const cardProblem = await checkCard(values.cardId, id);
   if (cardProblem) return cardProblem;
+  const accountProblem = await checkAccount(values.accountId, id);
+  if (accountProblem) return accountProblem;
 
   try {
     // The period that contains the date, created if it's the first entry there.
@@ -386,6 +455,8 @@ async function writeExpense(input: TransactionFormInput, id: string | null): Pro
       note: values.note,
       // Cash is null; switching back to cash clears it.
       card_id: values.cardId,
+      // "Paid with" an account (task 2d); never with a card (the schema and database check).
+      account_id: values.accountId,
       // "Counts toward" (Dec 1); left out to keep a Mark paid link as it is.
       ...(countsToward.value !== undefined ? { plan_item_id: countsToward.value } : {}),
     };
@@ -537,6 +608,8 @@ async function writeIncome(input: IncomeFormInput, id: string | null): Promise<S
   const values = parsed.data;
   const notEditable = await checkEditable(id, "income");
   if (notEditable) return notEditable;
+  const accountProblem = await checkAccount(values.accountId, id);
+  if (accountProblem) return accountProblem;
   // A future date is only for a source due that payday and not logged yet:
   // no one-time income, and no second early pay from the same source.
   if (values.date > today && !early?.sources.some((s) => s.id === values.incomeSourceId)) {
@@ -574,6 +647,8 @@ async function writeIncome(input: IncomeFormInput, id: string | null): Promise<S
       date: values.date,
       note: values.note,
       income_source_id: values.incomeSourceId,
+      // "Received in" (task 2d): Cash is null.
+      account_id: values.accountId,
     };
     const { data, error } = await (id
       ? supabase.from("transactions").update(fields).eq("id", id).is("deleted_at", null)
@@ -892,6 +967,8 @@ export type EditingTransaction = {
   potId: string | null;
   /** Expenses only: the card it was paid with (8b-3), null for cash. */
   cardId: string | null;
+  /** The account it was paid from or went into (task 2d), null for Cash. */
+  accountId: string | null;
   /** Expenses only: the one-off it counts toward (Dec 1), or null. */
   planItemId: string | null;
   /** Made by Mark paid on a bill, pot or debt: "Counts toward" is hidden and the link kept. */
@@ -914,7 +991,7 @@ export async function getEditTransaction(id: string): Promise<EditingTransaction
   const { data: row, error } = await supabase
     .from("transactions")
     .select(
-      "id, type, amount, card_id, plan_item_id, date, note, category_id, income_source_id, pot_id, period_id, source:income_sources(name, amount), period:budget_periods(start_date, end_date, started_early_on), plan_item:plan_items(origin, income_source_id, bill_id, pot_id, debt_id)",
+      "id, type, amount, card_id, account_id, plan_item_id, date, note, category_id, income_source_id, pot_id, period_id, source:income_sources(name, amount), period:budget_periods(start_date, end_date, started_early_on), plan_item:plan_items(origin, income_source_id, bill_id, pot_id, debt_id)",
     )
     .eq("id", id)
     .is("deleted_at", null)
@@ -952,6 +1029,7 @@ export async function getEditTransaction(id: string): Promise<EditingTransaction
     planItemId: planItem != null && !markedPaid ? row.plan_item_id : null,
     markedPaid,
     oneOffs,
+    accountId: row.account_id,
     source,
     period: { start: period.start_date, end: period.end_date, firstDay: firstDayOf(period) },
     periodRows: rows as EditingTransaction["periodRows"],
