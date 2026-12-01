@@ -112,3 +112,35 @@ export function accountImpactLine({
 }): string {
   return `${name}: ${formatPeso(balance)} → ${formatPeso(balance - replaced + change)}`;
 }
+
+// ---------------------------------------------------------------------------
+// Transfers (accounts.md §5, task 2e)
+// ---------------------------------------------------------------------------
+
+/** "BPI → GCash". */
+export function transferLabel(fromName: string, toName: string): string {
+  return `${fromName} → ${toName}`;
+}
+
+/** A place money can be: an account, or Cash (`id` null), with its balance now. */
+export type Place = { id: string | null; name: string; balance: number };
+type TransferMove = { fromId: string | null; toId: string | null; amount: number; fee: number };
+
+/**
+ * The Transfer sheet's line: "BPI ₱10,000 → ₱7,985 · GCash ₱1,500 → ₱3,500".
+ * The fee comes out of the From place too. Editing (`old`): the old transfer
+ * is already in the balances, so it's taken out first. Null until two
+ * different known places are picked.
+ */
+export function transferLine(places: Place[], move: TransferMove, old?: TransferMove): string | null {
+  if (move.fromId === move.toId) return null;
+  const from = places.find((p) => p.id === move.fromId);
+  const to = places.find((p) => p.id === move.toId);
+  if (!from || !to) return null;
+  // What each place would hold without the old transfer, then with the new one.
+  const undo = (place: Place) =>
+    !old ? 0 : (place.id === old.fromId ? old.amount + old.fee : 0) - (place.id === old.toId ? old.amount : 0);
+  const fromAfter = from.balance + undo(from) - move.amount - move.fee;
+  const toAfter = to.balance + undo(to) + move.amount;
+  return `${from.name} ${formatPeso(from.balance)} → ${formatPeso(fromAfter)} · ${to.name} ${formatPeso(to.balance)} → ${formatPeso(toAfter)}`;
+}

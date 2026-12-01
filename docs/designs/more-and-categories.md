@@ -86,7 +86,7 @@ Created for every new user at sign-up (week 3 of the build plan). From the picke
 
 | Group | Categories |
 | --- | --- |
-| Needs | Meals, Groceries, Market, Transport, Bills, Rent, Load & data, Health, Padala |
+| Needs | Meals, Groceries, Market, Transport, Bills, Rent, Load & data, Health, Padala, Bank fees (added Dec 1, task 2e: transfer fees go here automatically; an ordinary category, recreated if deleted) |
 | Wants | Personal, Shopping, Dining out, Fun, Gifts, Travel, Subscriptions |
 | Savings & debt payoff | Savings pot, Extra debt payment (system categories; see `activity.md`) |
 

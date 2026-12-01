@@ -37,6 +37,7 @@ export const CATEGORY_ICONS = [
   { name: "shopping-cart", label: "Cart" },
   { name: "store", label: "Store" },
   { name: "tv", label: "TV" },
+  { name: "landmark", label: "Bank" },
 ] as const;
 
 /** The six colours, matching the database check and the cat-* tokens. */

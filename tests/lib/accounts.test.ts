@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountBalances, accountKindLabel, canEditStartingBalance, startingBalanceLine, startingMoney, totalHeld, accountImpactLine } from "@/lib/accounts";
+import { accountBalances, accountKindLabel, canEditStartingBalance, startingBalanceLine, startingMoney, totalHeld, accountImpactLine, transferLabel, transferLine } from "@/lib/accounts";
 import { cashOnHand } from "@/lib/transactions";
 
 // Accounts' money math (owner, Dec 1; task 2b). Cash is the budget's opening
@@ -120,5 +120,43 @@ describe("accountImpactLine: an account's balance before → after (task 2d)", (
   it("editing a row already on it takes its old effect out first", () => {
     // A ₱180 expense on BPI becomes ₱250: the balance already has −₱180 in it.
     expect(accountImpactLine({ name: "BPI", balance: 782_000, change: -25_000, replaced: -18_000 })).toBe("BPI: ₱7,820 → ₱7,750");
+  });
+});
+
+describe("transfers (task 2e)", () => {
+  // Cash is the place with no id.
+  const places = [
+    { id: null, name: "Cash", balance: 500_000 },
+    { id: "bpi", name: "BPI", balance: 1_000_000 },
+    { id: "gcash", name: "GCash", balance: 150_000 },
+  ];
+
+  it("names the move", () => {
+    expect(transferLabel("BPI", "GCash")).toBe("BPI → GCash");
+  });
+
+  it("shows both places before → after; the fee comes out of the From place too", () => {
+    expect(transferLine(places, { fromId: "bpi", toId: "gcash", amount: 200_000, fee: 1_500 })).toBe(
+      "BPI ₱10,000 → ₱7,985 · GCash ₱1,500 → ₱3,500",
+    );
+    expect(transferLine(places, { fromId: "gcash", toId: null, amount: 50_000, fee: 0 })).toBe("GCash ₱1,500 → ₱1,000 · Cash ₱5,000 → ₱5,500");
+  });
+
+  it("editing takes the old transfer out first", () => {
+    // BPI → GCash ₱2,000 with a ₱15 fee is already in these balances.
+    const after = [
+      { id: null, name: "Cash", balance: 500_000 },
+      { id: "bpi", name: "BPI", balance: 798_500 },
+      { id: "gcash", name: "GCash", balance: 350_000 },
+    ];
+    const old = { fromId: "bpi", toId: "gcash", amount: 200_000, fee: 1_500 };
+    expect(transferLine(after, { fromId: "bpi", toId: "gcash", amount: 300_000, fee: 0 }, old)).toBe(
+      "BPI ₱7,985 → ₱7,000 · GCash ₱3,500 → ₱4,500",
+    );
+  });
+
+  it("nothing to show until two different places are picked", () => {
+    expect(transferLine(places, { fromId: "bpi", toId: "bpi", amount: 1_000, fee: 0 })).toBeNull();
+    expect(transferLine(places, { fromId: "bpi", toId: "nope", amount: 1_000, fee: 0 })).toBeNull();
   });
 });

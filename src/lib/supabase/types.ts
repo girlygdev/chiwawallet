@@ -747,6 +747,7 @@ export type Database = {
           amount: number
           created_at: string
           date: string
+          fee_transaction_id: string | null
           from_account_id: string | null
           id: string
           note: string | null
@@ -758,6 +759,7 @@ export type Database = {
           amount: number
           created_at?: string
           date: string
+          fee_transaction_id?: string | null
           from_account_id?: string | null
           id?: string
           note?: string | null
@@ -769,6 +771,7 @@ export type Database = {
           amount?: number
           created_at?: string
           date?: string
+          fee_transaction_id?: string | null
           from_account_id?: string | null
           id?: string
           note?: string | null
@@ -777,6 +780,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "transfers_fee_fkey"
+            columns: ["fee_transaction_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id", "user_id"]
+          },
           {
             foreignKeyName: "transfers_from_fkey"
             columns: ["from_account_id", "user_id"]

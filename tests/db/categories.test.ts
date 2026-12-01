@@ -25,18 +25,18 @@ async function systemCategory(user: TestUser, key: string) {
 }
 
 describe("categories: defaults at sign-up", () => {
-  it("gives a new user the 20 default categories", async () => {
+  it("gives a new user the 21 default categories (Bank fees added Dec 1)", async () => {
     const user = await signUpUser();
     const { data } = await user.client
       .from("categories")
       .select("name, kind, budget_group, system_key, user_id, default_budget");
 
-    expect(data).toHaveLength(20);
+    expect(data).toHaveLength(21);
     expect(data!.every((c) => c.user_id === user.id && c.default_budget === null)).toBe(true);
 
     const names = (group: string | null) =>
       data!.filter((c) => c.budget_group === group && !c.system_key).map((c) => c.name).sort();
-    expect(names("needs")).toEqual(["Bills", "Groceries", "Health", "Load & data", "Market", "Meals", "Padala", "Rent", "Transport"]);
+    expect(names("needs")).toEqual(["Bank fees", "Bills", "Groceries", "Health", "Load & data", "Market", "Meals", "Padala", "Rent", "Transport"]);
     expect(names("wants")).toEqual(["Dining out", "Fun", "Gifts", "Personal", "Shopping", "Subscriptions", "Travel"]);
 
     const system = data!.filter((c) => c.system_key).map(({ name, kind, budget_group, system_key }) => ({

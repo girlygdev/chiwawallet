@@ -2,6 +2,21 @@
 
 Newest entry first.
 
+## 2026-12-01 · Week 8 · 2e Transfers with an optional fee
+- **What:** move money between any two of Cash and the accounts.
+  - **Move money** on the Accounts screen opens a sheet: From, To, amount, optional **Fee**, date and note, showing "BPI ₱10,000 → ₱7,985 · GCash ₱1,500 → ₱3,500" before saving.
+  - The fee is an expense from the From place in the new default **Bank fees** category (Needs), linked to its transfer, so editing or deleting the transfer changes or deletes it too.
+  - **Recent transfers** (20 newest) on the Accounts screen, each opening Edit transfer with **Delete transfer** (hard delete, confirm dialog).
+- **Files:** supabase/migrations/20261201130000_transfer_fees.sql; src/lib/accounts.ts (`transferLabel()`, `transferLine()`), src/lib/validation/transfer.ts (new), src/lib/validation/category.ts and src/components/transactions/category-grid.tsx (landmark icon), src/lib/supabase/types.ts; src/app/(app)/accounts/actions.ts (`saveTransfer`, `updateTransfer`, `deleteTransfer`), page.tsx, transfer-sheet.tsx (new); src/components/accounts/transfer-form.tsx (new); tests/lib/accounts.test.ts, tests/lib/validation/transfer.test.ts (new), tests/db/accounts.test.ts, tests/db/categories.test.ts; docs/designs/accounts.md (§5), more-and-categories.md, docs/mvp-brief.md
+- **Decisions:**
+  - Owner: fees go in a default Bank fees category automatically. It's an ordinary category (renamable, deletable); the server finds it by name and recreates it if it's gone. Existing users got it too.
+  - `transactions` gained a `(id, user_id)` unique key so the fee link requires the same owner, like every other link.
+  - A transfer and its fee are two writes; a new fee is soft-deleted again if the transfer fails (the payDebt() pattern). Not one database transaction.
+  - **Changed from the plan:** transfers aren't in Activity yet (moved to 2f: the list's search, day groups and edit flows need more work), and they open from the Accounts screen, not the add sheet, whose "Transfer" tab already means pot transfers.
+- **Tests:** 8 unit and 3 database tests, written first and seen failing; the default-categories test now counts 21. 798 unit and 356 database tests, lint, typecheck and build pass. A throwaway smoke test (not committed) on local Supabase: a ₱2,000 BPI → GCash transfer with a ₱15 fee showed ₱14,985 in 3 places (BPI ₱7,985), the same total on the Dashboard, and "BPI → GCash · ₱15 fee" in Recent transfers. The sheet itself wasn't clicked through (no browser testing).
+- **AI notes:** a long heredoc failed in Git Bash and wrote nothing; redone with the editor.
+- **Next:** 2f, display: transfers in Activity, account names on Activity rows, balances on the Dashboard, CSV export columns. Before deploying: `npx supabase db push` (four new migrations), regenerate types.ts.
+
 ## 2026-12-01 · Week 8 · 2d-2 Paid from: savings, debt payments, bills and Mark paid
 - **What:** the rest of the money flows can use an account.
   - Savings tab: **Paid from** (or **Into** for a withdrawal) on To a pot, From a pot and To a debt; never on Pot to pot. Shows "BPI: ₱8,000 → ₱6,000".

@@ -50,7 +50,28 @@ A sheet on phones, a dialog on desktop. Title "New account" or "Edit account"; s
 - **Used:** "Remove BPI?", "Past transactions stay in Activity. You won't be able to pick it again." Bills paid from it go back to Cash: "2 bills will be paid from Cash." If it still holds money: "₱26,000 is still in it and still counts in your total." Button **Remove account**.
 - Focus starts on **Keep it**; no undo.
 
-## 5. Fix before building
+## 5. Transfers (added Dec 1, task 2e)
+
+Money moved between any two places: BPI → GCash (cash-in), GCash → Cash, BPI → Cash (ATM withdrawal). The total stays the same, less any fee.
+
+- **Move money:** a Soft button under the hero, once there's an account. Opens a sheet "Move money", "Between Cash, your cards and e-wallets. Your total stays the same."
+
+| Field | Control | Example |
+| --- | --- | --- |
+| From · To | Two dropdowns side by side: Cash, then accounts (removed ones only on a transfer that has them). Defaults: the first account → Cash | BPI → GCash |
+| Amount | ₱ money input | 2,000 |
+| Fee (optional) | ₱ money input; hint "Like ₱15 for InstaPay. Saved as a Bank fees expense from the From place." | 15 |
+| Date | Date button; not in the future, not before the first period | Today, Dec 1 |
+| Note (optional) | Text, max 100 | ATM withdrawal |
+
+- **Impact line** (`mint`): "BPI ₱10,000 → ₱7,985 · GCash ₱1,500 → ₱3,500", then "Your total stays the same, less the fee."
+- **Errors:** "Pick two different places.", "Enter an amount above ₱0.", "Enter ₱0 or more." (fee).
+- **The fee** is an ordinary expense in **Bank fees** (Needs), from the From place, noted "Transfer fee: BPI → GCash". It's linked to its transfer: editing the transfer changes, adds or removes it; deleting the transfer deletes it.
+- **Recent transfers:** the 20 newest, under Where it is: "BPI → GCash", "Dec 1 · ₱15 fee · ATM", and the amount with no sign. Tapping one opens Edit transfer, which has **Delete transfer**.
+- **Delete** (level 2, hard delete): "Delete this transfer?", "The money goes back to where it came from." plus "Its ₱15 fee is deleted too." Keep it is focused first; no undo.
+- **Not yet (task 2f):** transfers in Activity.
+
+## 6. Fix before building
 
 1. No canvas design: built from this spec. Check it on a phone.
-2. Transfers come in task 2e; until then the Removed section's line has no button.
+2. The Removed section's "Move it out with a transfer" line has no button yet; Move money works from the top of the page.

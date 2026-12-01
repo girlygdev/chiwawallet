@@ -16,6 +16,7 @@ import {
   GraduationCap,
   HeartPulse,
   House,
+  Landmark,
   Laptop,
   LifeBuoy,
   type LucideIcon,
@@ -77,6 +78,8 @@ const ICONS: Record<string, LucideIcon> = {
   "shopping-cart": ShoppingCart,
   store: Store,
   tv: Tv,
+  // Bank fees (default since Dec 1, task 2e).
+  landmark: Landmark,
 };
 
 export function CategoryIcon({ icon, size }: { icon: string; size: number }) {

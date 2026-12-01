@@ -320,3 +320,30 @@ describe("mark_plan_item_paid: Paid from (task 2d-2)", () => {
     expect((await s.user.client.from("plan_items").select("paid_at").eq("id", item).single()).data!.paid_at).toBeNull();
   });
 });
+
+describe("transfer fees (task 2e)", () => {
+  it("new users get a Bank fees category in Needs", async () => {
+    const s = await setUp();
+    const { data } = await s.user.client.from("categories").select("kind, budget_group, icon, system_key").eq("name", "Bank fees").single();
+    expect(data).toEqual({ kind: "expense", budget_group: "needs", icon: "landmark", system_key: null });
+  });
+
+  it("a transfer can link its fee, an expense from the same user", async () => {
+    const s = await setUp();
+    const bpi = await addAccount(s);
+    const { data: fee } = await expense(s, { category_id: s.category["Bank fees"], amount: 1_500, account_id: bpi.id });
+    const { data, error } = await transfer(s, { from_account_id: bpi.id, fee_transaction_id: fee!.id });
+    expect(error).toBeNull();
+    expect(data!.fee_transaction_id).toBe(fee!.id);
+    // One fee per transfer.
+    expect((await transfer(s, { from_account_id: bpi.id, fee_transaction_id: fee!.id })).error?.code).toBe(UNIQUE_VIOLATION);
+  });
+
+  it("can't link someone else's transaction as a fee", async () => {
+    const a = await setUp();
+    const b = await setUp();
+    const { data: fee } = await expense(a, { amount: 1_500 });
+    const bBpi = await addAccount(b);
+    expect((await transfer(b, { from_account_id: bBpi.id, fee_transaction_id: fee!.id })).error?.code).toBe(FOREIGN_KEY_VIOLATION);
+  });
+});

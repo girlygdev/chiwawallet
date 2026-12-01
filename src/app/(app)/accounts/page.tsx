@@ -1,22 +1,27 @@
-import { Banknote, ChevronRight, CreditCard, Landmark, type LucideIcon, Plus, Smartphone } from "lucide-react";
+import { ArrowLeftRight, Banknote, ChevronRight, CreditCard, Landmark, type LucideIcon, Plus, Smartphone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { HeaderStickerLink, PageHeader } from "@/components/shell/page-header";
 import { PageShell } from "@/components/shell/page-shell";
 import { Skeleton, SkeletonRegion } from "@/components/skeleton";
-import { type AccountKind, accountBalances, accountKindLabel, canEditStartingBalance, totalHeld } from "@/lib/accounts";
+import { type AccountKind, accountBalances, accountKindLabel, canEditStartingBalance, totalHeld, transferLabel } from "@/lib/accounts";
+import type { EditableTransfer, TransferPlace } from "@/components/accounts/transfer-form";
 import { currentPeriod } from "@/lib/budget-periods";
 import { formatPeso } from "@/lib/money";
-import { todayInManila } from "@/lib/periods";
+import { formatShortDate, todayInManila } from "@/lib/periods";
 import { requireAppUser } from "@/lib/require-app-user";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { AccountSheet, type SheetAccount } from "./account-sheet";
+import { TransferSheet } from "./transfer-sheet";
 
 export const metadata: Metadata = { title: "Accounts · Chiwawallet" };
 
 const ADD_HREF = "/accounts?add=1";
+const TRANSFER_HREF = "/accounts?transfer=new";
+/** How many transfers the list shows, newest first. */
+const RECENT_TRANSFERS = 20;
 
 // The Accounts screen (accounts.md, task 2c): where the money is kept. Cash
 // first, then each debit card and e-wallet with its balance, worked out from
@@ -46,17 +51,24 @@ async function AccountsContent() {
   const { budget } = await requireAppUser();
   const supabase = await createClient();
   const today = todayInManila(new Date());
-  const [accountRows, rows, transfers, bills, cards, period] = await Promise.all([
+  const [accountRows, rows, transfers, bills, cards, period, first] = await Promise.all([
     supabase.from("accounts").select("id, name, kind, starting_balance, started_on, removed_at").order("name"),
     // Deleted rows too: they still hold the account (it can't be deleted),
     // and accountBalances() skips them for the money.
     supabase.from("transactions").select("account_id, type, amount, card_id, deleted_at"),
-    supabase.from("transfers").select("from_account_id, to_account_id, amount"),
+    // Newest first, with each one's fee (task 2e); the fee's money is already in `rows`.
+    supabase
+      .from("transfers")
+      .select("id, from_account_id, to_account_id, amount, date, note, fee:transactions!transfers_fee_fkey(amount, deleted_at)")
+      .order("date", { ascending: false })
+      .order("created_at", { ascending: false }),
     supabase.from("recurring_bills").select("account_id").not("account_id", "is", null),
     supabase.from("debts").select("id", { count: "exact", head: true }).eq("payment_type", "card"),
     currentPeriod(supabase, budget, today),
+    // The Transfer sheet's earliest date: a fee is an expense and needs a period.
+    supabase.from("budget_periods").select("start_date").eq("budget_id", budget.id).order("start_date").limit(1).maybeSingle(),
   ]);
-  for (const result of [accountRows, rows, transfers, bills, cards]) {
+  for (const result of [accountRows, rows, transfers, bills, cards, first]) {
     if (result.error) throw new Error(`Couldn't load your accounts: ${result.error.message}`, { cause: result.error });
   }
   // The check constraint allows only these kinds; the type strings, the four transaction types.
@@ -78,6 +90,26 @@ async function AccountsContent() {
   // Removed accounts still holding money stay in sight (accounts.md §2).
   const removed = accounts.filter((a) => a.removed_at != null && balances.accounts[a.id] !== 0);
   const places = open.length + 1;
+
+  // Transfers (task 2e): From and To's places, and the recent ones to edit.
+  const transferPlaces: TransferPlace[] = [
+    { id: null, name: "Cash", balance: balances.cash, removed: false },
+    ...accounts.map((a) => ({ id: a.id, name: a.name, balance: balances.accounts[a.id] ?? 0, removed: a.removed_at != null })),
+  ];
+  const nameOf = (id: string | null) => transferPlaces.find((p) => p.id === id)?.name ?? "";
+  const recent: EditableTransfer[] = transfers.data!.slice(0, RECENT_TRANSFERS).map((t) => {
+    // At most one fee per transfer; a fee deleted on its own in Activity doesn't count.
+    const fee = t.fee as unknown as { amount: number; deleted_at: string | null } | null;
+    return {
+      id: t.id,
+      fromAccountId: t.from_account_id,
+      toAccountId: t.to_account_id,
+      amount: t.amount,
+      fee: fee && fee.deleted_at == null ? fee.amount : 0,
+      date: t.date,
+      note: t.note,
+    };
+  });
 
   const sheetAccounts: SheetAccount[] = open.map((a) => ({
     id: a.id,
@@ -120,6 +152,18 @@ async function AccountsContent() {
           <p className="font-display text-[34px] leading-none font-semibold">{formatPeso(total)}</p>
           <p className="text-sm opacity-90">Cash, cards and e-wallets</p>
         </section>
+
+        {/* Move money (task 2e): once there's somewhere to move it. A Soft button (style-guide.md). */}
+        {open.length > 0 && (
+          <Link
+            href={TRANSFER_HREF}
+            scroll={false}
+            className="flex min-h-12 items-center justify-center gap-2 rounded-md bg-mint px-5 font-extrabold text-green-800 outline-link focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <ArrowLeftRight aria-hidden size={20} />
+            Move money
+          </Link>
+        )}
 
         <section aria-labelledby="places-title" className="flex flex-col gap-2">
           <h2 id="places-title" className={HEADING}>
@@ -166,6 +210,37 @@ async function AccountsContent() {
           </section>
         )}
 
+        {recent.length > 0 && (
+          <section aria-labelledby="transfers-title" className="flex flex-col gap-2">
+            <h2 id="transfers-title" className={HEADING}>
+              Recent transfers
+            </h2>
+            <ul className={LIST}>
+              {recent.map((t, i) => (
+                <li key={t.id} className={cn(i > 0 && "border-t border-line-soft")}>
+                  <Link
+                    href={`/accounts?transfer=${t.id}`}
+                    scroll={false}
+                    className={cn(ROW, "outline-link hover:bg-bg focus-visible:outline-2 focus-visible:-outline-offset-2")}
+                  >
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-mint text-link-hover">
+                      <ArrowLeftRight aria-hidden size={20} />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate font-extrabold text-ink">{transferLabel(nameOf(t.fromAccountId), nameOf(t.toAccountId))}</span>
+                      <span className="truncate text-[13px] text-text-3">
+                        {[formatShortDate(t.date), t.fee > 0 ? `${formatPeso(t.fee)} fee` : null, t.note].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    {/* Neither in nor out: no sign, since the total stays the same. */}
+                    <span className="shrink-0 font-display text-lg font-semibold text-ink">{formatPeso(t.amount)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {(cards.count ?? 0) > 0 && (
           <Link
             href="/debts"
@@ -184,6 +259,7 @@ async function AccountsContent() {
       </div>
 
       <AccountSheet accounts={sheetAccounts} />
+      <TransferSheet places={transferPlaces} transfers={recent} today={today} firstPeriodStart={first.data?.start_date ?? today} />
     </>
   );
 }
