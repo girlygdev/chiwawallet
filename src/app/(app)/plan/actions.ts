@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { loadAccountChoices } from "@/lib/account-choices";
 import { chargedFor, loadCardCharges } from "@/lib/card-charges";
 import { getOrCreatePeriod } from "@/lib/budget-periods";
 import { debtLeft, debtPaid } from "@/lib/debts";
@@ -408,9 +409,11 @@ export type MarkPaidResult = {
  * a future period can't be paid yet. `amount` is a variable bill's real
  * amount; otherwise the planned amount is paid.
  */
-export async function markPaid(id: string, amountText?: string): Promise<MarkPaidResult> {
+export async function markPaid(id: string, amountText?: string, accountId?: string): Promise<MarkPaidResult> {
   const { budget } = await requireAppUser();
   if (!z.uuid().safeParse(id).success) return { formError: SOMETHING_WRONG };
+  // "Paid from" (task 2d-2): an account's id, or empty for Cash (a bill uses its own).
+  if (accountId && !z.uuid().safeParse(accountId).success) return { formError: SOMETHING_WRONG };
   let amount: number | undefined;
   if (amountText !== undefined) {
     const centavos = parsePesoInput(amountText);
@@ -428,15 +431,30 @@ export async function markPaid(id: string, amountText?: string): Promise<MarkPai
     target_item: id,
     paid_on: paidOn,
     paid_amount: paid,
+    paid_from: accountId || undefined,
   });
   if (payError) {
     // mark_plan_item_paid()'s codes (6a).
     if (payError.code === "P0002") return { formError: GONE };
+    // A removed account (trigger) or someone else's (foreign key; task 2d-2).
+    if (payError.code === "23514" || payError.code === "23503") return { formError: "Pick Cash or another account." };
     if (payError.code === "55000") return { formError: "That's already paid." };
     if (payError.code === "22023") return { formError: "This item isn't ticked off." };
     return fail("mark paid", payError);
   }
   return { ok: true, saved: { transactionId, name: item.name, amount: paid, kind: item.pot_id ? "pot" : "other" } };
+}
+
+/**
+ * "Paid from" on Mark paid (task 2d-2): the user's open accounts with their
+ * balances, asked for when a pot or debt item is ticked. Empty without
+ * accounts, so ticking stays one tap for anyone who has none.
+ */
+export async function listPayAccounts(): Promise<{ id: string; name: string; balance: number }[]> {
+  await requireAppUser();
+  const supabase = await createClient();
+  const accounts = await loadAccountChoices(supabase);
+  return accounts.filter((a) => !a.removed).map(({ id, name, balance }) => ({ id, name, balance }));
 }
 
 /**

@@ -185,6 +185,8 @@ export function savingsSchemaFor(limits: DateLimits) {
       /** To a debt only; ignored otherwise. */
       debtId: z.string().optional(),
       date: dateField(limits),
+      /** "Paid from" (or "Into" for a withdrawal; task 2d-2): an account, or empty for Cash. Not for moves. */
+      accountId: accountField(),
     })
     .superRefine((v, ctx) => {
       if (v.direction === "debt") {
@@ -206,6 +208,8 @@ export function savingsSchemaFor(limits: DateLimits) {
       amount: v.direction === "withdraw" ? -v.amount : v.amount,
       toPotId: v.direction === "move" ? v.toPotId! : null,
       debtId: v.direction === "debt" ? v.debtId! : null,
+      // Pot to pot moves money between pots only: no account's money.
+      accountId: v.direction === "move" ? null : v.accountId,
     }));
 }
 

@@ -7,7 +7,9 @@ import { Controller, type Resolver, useForm, useWatch } from "react-hook-form";
 import type { AddSheetData, EditingTransaction, SaveSavingsResult } from "@/app/(app)/activity/actions";
 import { FormError } from "@/components/auth/form-error";
 import { SubmitButton } from "@/components/auth/submit-button";
+import { FieldShell, inputClassName } from "@/components/auth/text-field";
 import { Segmented } from "@/components/segmented";
+import { accountImpactLine } from "@/lib/accounts";
 import { formatPeso, formatPesoInput, parsePesoInput } from "@/lib/money";
 import { todayInManila } from "@/lib/periods";
 import { debtPaymentSplit } from "@/lib/debts";
@@ -20,7 +22,10 @@ import { CategoryIconTile } from "./category-grid";
 import { DateButton } from "./date-button";
 import { DeleteLink } from "./delete-link";
 
-const FIELD_ORDER = ["amount", "potId", "toPotId", "debtId", "date"] as const;
+const FIELD_ORDER = ["amount", "potId", "toPotId", "debtId", "accountId", "date"] as const;
+
+/** Up to this many accounts, "Paid from" is a segmented control (with Cash, four options); more, a dropdown. */
+const SEGMENTED_ACCOUNTS = 3;
 const percent = new Intl.NumberFormat("en-PH", { style: "percent", maximumFractionDigits: 0 });
 
 // The Transfer tab (activity.md §3, "Changed Nov 24"; 4e, 6d-1): To a pot,
@@ -94,6 +99,7 @@ export function SavingsForm({
           toPotId: "",
           debtId: "",
           date: editing.date,
+          accountId: editing.accountId ?? "",
         }
       : {
           direction: defaultDirection,
@@ -102,6 +108,7 @@ export function SavingsForm({
           toPotId: "",
           debtId: defaultDebtId,
           date: today,
+          accountId: "",
         },
   });
 
@@ -144,6 +151,24 @@ export function SavingsForm({
   // Pot to pot: both balances before → after; cash doesn't change.
   const move = moving && pot && toPot && validAmount != null ? potTransfer(pot.balance, toPot.balance, validAmount) : null;
 
+  // "Paid from" / "Into" (task 2d-2): open accounts, plus a removed one this row is already on.
+  const accountId = useWatch({ control, name: "accountId" }) ?? "";
+  const accounts = (data?.accounts ?? []).filter((a) => !a.removed || a.id === editing?.accountId);
+  const account = moving ? undefined : accounts.find((a) => a.id === accountId);
+  // A deposit or debt payment takes money out of the account; a withdrawal
+  // puts it in. Editing takes the row's old effect out first (savings rows
+  // are signed: a deposit's effect on the account is −amount).
+  const accountLine =
+    account && validAmount != null
+      ? accountImpactLine({
+          name: account.name,
+          balance: account.balance,
+          change: withdrawing ? validAmount : -validAmount,
+          replaced: editing?.accountId === account.id ? -editing.amount : 0,
+        })
+      : null;
+  const pickAccount = (id: string) => setValue("accountId", id, { shouldValidate: errors.accountId != null });
+
   const onSubmit = (values: SavingsValues) => {
     setFormError(undefined);
     // Send what was typed: the Server Action parses it again with the same schema.
@@ -154,6 +179,7 @@ export function SavingsForm({
       toPotId: values.toPotId ?? "",
       debtId: values.debtId ?? "",
       date: values.date,
+      accountId: values.accountId ?? "",
     };
     startTransition(async () => {
       const result = await onSave(input);
@@ -364,6 +390,41 @@ export function SavingsForm({
         </fieldset>
       )}
 
+      {/* "Paid from", or "Into" for a withdrawal (task 2d-2): only once there's an
+          account, and never for Pot to pot (no account's money moves). */}
+      {!moving && accounts.length > 0 &&
+        (accounts.length <= SEGMENTED_ACCOUNTS ? (
+          <Segmented
+            name="savings-account"
+            legend={withdrawing ? "Into" : "Paid from"}
+            options={[{ value: "", label: "Cash" }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]}
+            value={accountId}
+            onChange={pickAccount}
+            wrap={accounts.length === SEGMENTED_ACCOUNTS}
+            error={errors.accountId?.message}
+          />
+        ) : (
+          <FieldShell id="savings-account" label={withdrawing ? "Into" : "Paid from"} error={errors.accountId?.message}>
+            {(describedBy) => (
+              <select
+                id="savings-account"
+                value={accountId}
+                onChange={(e) => pickAccount(e.target.value)}
+                aria-describedby={describedBy}
+                aria-invalid={errors.accountId ? true : undefined}
+                className={cn(inputClassName, "h-12 appearance-auto")}
+              >
+                <option value="">Cash</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </FieldShell>
+        ))}
+
       <DateButton
         id="savings-date"
         value={date}
@@ -393,6 +454,7 @@ export function SavingsForm({
                 }`}
           </p>
         )}
+        {accountLine && <p className="rounded-[14px] bg-mint px-4 py-3 text-sm font-bold text-link-hover">{accountLine}</p>}
         {move && pot && toPot && (
           <p
             className={cn(

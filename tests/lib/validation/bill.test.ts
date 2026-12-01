@@ -33,6 +33,19 @@ describe("billSchemaFor: Paid with (Nov 28)", () => {
   it("refuses anything else", () => {
     expect(errorsFor("semi_monthly", { cardId: "visa" })).toEqual({ cardId: "Pick Cash or one of your cards." });
   });
+
+  // Accounts (task 2d-2): a bill can be paid from a debit card or e-wallet.
+  const BPI = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
+  it("keeps the account it's paid from, or null for Cash", () => {
+    const parse = (accountId: unknown) => billSchemaFor("semi_monthly").parse({ ...valid, accountId }).accountId;
+    expect(parse(undefined)).toBeNull();
+    expect(parse("")).toBeNull();
+    expect(parse(BPI)).toBe(BPI);
+  });
+
+  it("can't be on an account and a card at once", () => {
+    expect(errorsFor("semi_monthly", { cardId: CARD, accountId: BPI })).toEqual({ accountId: "Pick one: Cash, an account or a card." });
+  });
 });
 
 describe("billSchemaFor", () => {

@@ -333,7 +333,7 @@ function DebtCard({
   const next = progress.payments.find((p) => !isSettled(p.status));
   // The plan item that pays the next payment, if its period has started.
   const toPay = debtItemToPay(debt.id, next?.due ?? null, schedule, payable);
-  const tick = toPay && { id: toPay.id, name: toPay.name, planned_amount: toPay.planned_amount, paid: false, pot: false, varies: false };
+  const tick = toPay && { id: toPay.id, name: toPay.name, planned_amount: toPay.planned_amount, paid: false, pot: false, varies: false, askFrom: true };
   const count = progress.payments.length;
   const detail = [
     debt.payment_type === "one_time" ? "One payment" : debt.payment_type === "flexible" ? "When I can" : `${count} payments`,
@@ -480,7 +480,7 @@ function CreditCard({
   const next = cardNextPayment(card, today, schedule);
   // The card's unpaid Plan payment in a payday that has started (oldest first: a late one).
   const toPay = payable.filter((i) => i.debt_id === card.id).sort((a, b) => a.period_start.localeCompare(b.period_start))[0];
-  const tick = toPay && { id: toPay.id, name: toPay.name, planned_amount: toPay.planned_amount, paid: false, pot: false, varies: true };
+  const tick = toPay && { id: toPay.id, name: toPay.name, planned_amount: toPay.planned_amount, paid: false, pot: false, varies: true, askFrom: true };
   // The due date that payment is for; before today when it's late.
   const tickDue = toPay ? cardDueInPeriod(card, getPeriod(toPay.period_start, schedule), schedule) : null;
   const late = tickDue != null && tickDue < today;

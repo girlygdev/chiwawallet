@@ -111,6 +111,7 @@ A bottom sheet on mobile: white, 28px top corners, a grab handle and a close but
   - Each card shows the balance and target ("₱6,000 of ₱20,000"), plus a "Planned ₱2,000" tag if this period has a plan item for it.
   - Locked pots show "₱48,500 · locked, deposits only" and are disabled when Withdraw is selected.
 - **Impact lines:** "Travel will be at ₱8,000 of ₱20,000 (40%)." and, when it matches a plan item, "This also ticks off the ₱2,000 planned for this period."
+- **Paid from** (added Dec 1, task 2d-2; **Into** for a withdrawal): Cash or one of the user's accounts, only once there's an account, never for Pot to pot. An account adds "BPI: ₱8,000 → ₱6,000". To a debt has it too.
 - **Button:** says exactly what happens, "Add ₱2,000 to Travel" or "Withdraw ₱1,000 from Travel".
 - **Saves:** a `transactions` row with type `savings` and `pot_id`. A withdrawal is saved as a negative savings amount (or add a `direction` field; decide before writing the migration). Matching a plan item sets `plan_item_id` and the item's `paid_at`.
 

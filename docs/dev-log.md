@@ -2,6 +2,20 @@
 
 Newest entry first.
 
+## 2026-12-01 · Week 8 · 2d-2 Paid from: savings, debt payments, bills and Mark paid
+- **What:** the rest of the money flows can use an account.
+  - Savings tab: **Paid from** (or **Into** for a withdrawal) on To a pot, From a pot and To a debt; never on Pot to pot. Shows "BPI: ₱8,000 → ₱6,000".
+  - Bills: the form's Paid with now lists accounts as well as cards; Mark paid takes the money from that account.
+  - Mark paid on a pot or debt item: with accounts, a small sheet asks where the money comes from (Cash first); a debt whose amount varies asks the amount in the same sheet. With no accounts it's still one tap.
+- **Files:** supabase/migrations/20261201120000_mark_paid_from.sql; src/lib/account-choices.ts (new, `loadAccountChoices()` moved out of the activity actions), src/lib/supabase/types.ts, src/lib/validation/transaction.ts, bill.ts; src/app/(app)/activity/actions.ts (savings and debt payments), plan/actions.ts (`markPaid()` account, `listPayAccounts()`), bills/actions.ts, bills/page.tsx, bill-sheet.tsx, debts/page.tsx; src/components/plan/tick-button.tsx (`PayForm`), plan-groups.tsx, dashboard/due-card.tsx, bills/bill-form.tsx, transactions/savings-form.tsx; tests/db/accounts.test.ts, tests/lib/validation/transaction.test.ts, bill.test.ts; docs/designs/bills.md, activity.md, plan.md
+- **Decisions:**
+  - `mark_plan_item_paid()` gains `paid_from` (default Cash), so every old call works unchanged. A bill on a card never takes an account.
+  - Bills don't ask on Mark paid: they use the account set on the bill. Pots and debts ask, but only when there are accounts, so nobody without them gets an extra step.
+  - The pay sheet loads accounts when it opens (`listPayAccounts()`), rather than every page passing them down.
+- **Tests:** 3 database tests (seen failing first) and 7 schema tests. The savings schema tests were written before the change but not run in between, so not seen failing. 789 unit and 353 database tests, lint, typecheck and build pass. Not checked in a browser.
+- **AI notes:** none.
+- **Next:** before deploying, `npx supabase db push` (three new migrations), regenerate types.ts. Then 2e, transfers with an optional fee.
+
 ## 2026-12-01 · Week 8 · 2d-1 Paid with and Received in: expenses and income
 - **What:** the add and edit sheet now say where the money came from or went.
   - Expense: one **Paid with** control for Cash, accounts and credit cards (segmented up to four choices, a dropdown past that). Picking an account shows "BPI: ₱8,000 → ₱7,820".

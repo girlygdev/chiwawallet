@@ -48,8 +48,18 @@ export function billSchemaFor(budgetFrequency: string) {
         .union([z.uuid("Pick Cash or one of your cards."), z.literal("")])
         .optional()
         .transform((id) => (id ? id : null)),
+      // "Paid with" an account (task 2d-2): a debit card or e-wallet's id, or
+      // empty for Cash. Whether it's the user's own open account is checked
+      // by the database.
+      accountId: z
+        .union([z.uuid("Pick Cash or one of your accounts."), z.literal("")])
+        .optional()
+        .transform((id) => (id ? id : null)),
     })
     .superRefine((v, ctx) => {
+      if (v.accountId != null && v.cardId != null) {
+        ctx.addIssue({ code: "custom", path: ["accountId"], message: "Pick one: Cash, an account or a card." });
+      }
       const m = v.firstDueMonth;
       if (v.frequency !== "monthly" && !(m != null && Number.isInteger(m) && m >= 1 && m <= 12)) {
         ctx.addIssue({ code: "custom", path: ["firstDueMonth"], message: MONTH_MESSAGE });

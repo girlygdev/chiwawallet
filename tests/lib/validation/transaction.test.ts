@@ -166,7 +166,7 @@ describe("savingsSchemaFor", () => {
   const valid = { direction: "add", amount: "2,000", potId: POT, date: "2026-11-20" };
 
   it("adds are positive and withdrawals negative (plan review 3.5)", () => {
-    expect(schema.parse(valid)).toEqual({ direction: "add", amount: 200_000, potId: POT, toPotId: null, debtId: null, date: "2026-11-20" });
+    expect(schema.parse(valid)).toEqual({ direction: "add", amount: 200_000, potId: POT, toPotId: null, debtId: null, date: "2026-11-20", accountId: null });
     expect(schema.parse({ ...valid, direction: "withdraw" }).amount).toBe(-200_000);
   });
 
@@ -192,6 +192,7 @@ describe("savingsSchemaFor", () => {
       toPotId: OTHER,
       debtId: null,
       date: "2026-11-20",
+      accountId: null,
     });
     const errors = (input: Record<string, unknown>) => {
       const result = schema.safeParse({ ...valid, direction: "move", ...input });
@@ -215,6 +216,7 @@ describe("savingsSchemaFor", () => {
       toPotId: null,
       debtId: DEBT,
       date: "2026-11-20",
+      accountId: null,
     });
     const result = schema.safeParse({ ...valid, direction: "debt", potId: "" });
     expect(result.success ? {} : Object.fromEntries(result.error.issues.map((i) => [i.path[0], i.message]))).toEqual({
@@ -244,5 +246,24 @@ describe("Paid with and Received in: accounts (task 2d)", () => {
     expect(income.parse({ ...base, accountId: BPI }).accountId).toBe(BPI);
     expect(income.parse({ ...base, accountId: "" }).accountId).toBeNull();
     expect(income.safeParse({ ...base, accountId: "nope" }).success).toBe(false);
+  });
+});
+
+describe("savingsSchemaFor: Paid from (task 2d-2)", () => {
+  const POT = "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b";
+  const OTHER = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
+  const BPI = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
+  const schema = savingsSchemaFor({ today: "2026-11-20", firstPeriodStart: "2026-11-15" });
+  const valid = { direction: "add", amount: "2,000", potId: POT, date: "2026-11-20" };
+
+  it("a deposit, withdrawal or debt payment keeps its account; empty is Cash", () => {
+    expect(schema.parse({ ...valid, accountId: BPI }).accountId).toBe(BPI);
+    expect(schema.parse({ ...valid, direction: "withdraw", accountId: BPI }).accountId).toBe(BPI);
+    expect(schema.parse({ ...valid, direction: "debt", potId: "", debtId: OTHER, accountId: BPI }).accountId).toBe(BPI);
+    expect(schema.parse({ ...valid, accountId: "" }).accountId).toBeNull();
+  });
+
+  it("a pot-to-pot move takes no account's money", () => {
+    expect(schema.parse({ ...valid, direction: "move", toPotId: OTHER, accountId: BPI }).accountId).toBeNull();
   });
 });

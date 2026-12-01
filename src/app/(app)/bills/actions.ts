@@ -86,10 +86,17 @@ function toRow(values: BillValues) {
     remind: values.remind,
     // Cash is null; switching back to Cash clears it.
     card_id: values.cardId,
+    // An account (task 2d-2); never with a card (the schema and database check).
+    account_id: values.accountId,
   };
 }
 
 function fail(what: string, error: { code?: string; message: string }): Result {
+  // An account (task 2d-2): check_account_open() refuses a removed one
+  // (23514), and the account's foreign key someone else's (23503).
+  if (/That account was removed|recurring_bills_account_fkey/.test(error.message)) {
+    return { fieldErrors: { accountId: "Pick Cash or one of your accounts." } };
+  }
   // Paid with (Nov 28): check_bill_card() refuses a debt that isn't an open
   // card (23514), and the card's foreign key someone else's (23503). Matched
   // on their exact wording, so a category named "Card fees" isn't mistaken.

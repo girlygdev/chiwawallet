@@ -23,6 +23,7 @@ export function BillSheet({
   categories,
   defaultCategoryId,
   cards,
+  accounts,
   schedule,
   today,
 }: {
@@ -33,6 +34,8 @@ export function BillSheet({
   defaultCategoryId: string;
   /** Paid with's choices: open credit cards (Nov 28). */
   cards: { id: string; name: string }[];
+  /** And open accounts (task 2d-2). */
+  accounts: { id: string; name: string }[];
   schedule: PaySchedule;
   today: string;
 }) {
@@ -66,6 +69,7 @@ export function BillSheet({
             bill={editing}
             otherBills={others(editing)}
             cards={cards}
+            accounts={accounts}
             onSave={(input) => (editing ? updateBill(editing.id, input) : addBill(input))}
             onDeleteRequest={
               editing ? () => router.replace(`${pathname}?delete=${editing.id}`, { scroll: false }) : undefined

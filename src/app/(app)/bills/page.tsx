@@ -61,16 +61,18 @@ type Bill = {
   /** Paid with (Nov 28): the card it's charged to, or empty for Cash. */
   card_id: string | null;
   card: { name: string } | null;
+  /** Paid from an account (task 2d-2), or empty. */
+  account_id: string | null;
 };
 
 async function BillsContent() {
   const { budget } = await requireAppUser();
   const supabase = await createClient();
-  const [billRows, categoryRows, cardRows] = await Promise.all([
+  const [billRows, categoryRows, cardRows, accountRows] = await Promise.all([
     supabase
       .from("recurring_bills")
       .select(
-        "id, name, amount, amount_varies, frequency, due_day, first_due_month, pay_slot, category_id, remind, card_id, category:categories(name, icon, color), card:debts!recurring_bills_card_fkey(name)",
+        "id, name, amount, amount_varies, frequency, due_day, first_due_month, pay_slot, category_id, remind, card_id, account_id, category:categories(name, icon, color), card:debts!recurring_bills_card_fkey(name)",
       )
       .eq("budget_id", budget.id)
       .order("name"),
@@ -78,8 +80,10 @@ async function BillsContent() {
     supabase.from("categories").select("id, name").eq("kind", "expense").is("system_key", null).order("name"),
     // Paid with's choices (Nov 28): open credit cards, oldest first.
     supabase.from("debts").select("id, name").eq("payment_type", "card").is("paid_off_at", null).order("created_at"),
+    // And open accounts (task 2d-2), by name.
+    supabase.from("accounts").select("id, name").is("removed_at", null).order("name"),
   ]);
-  for (const result of [billRows, categoryRows, cardRows]) {
+  for (const result of [billRows, categoryRows, cardRows, accountRows]) {
     if (result.error) throw new Error(`Couldn't load bills: ${result.error.message}`, { cause: result.error });
   }
   // The check constraints allow only these frequencies; each bill has one category.
@@ -192,6 +196,7 @@ async function BillsContent() {
         categories={categories}
         defaultCategoryId={defaultCategoryId}
         cards={cardRows.data!}
+        accounts={accountRows.data!}
         schedule={schedule}
         today={today}
       />

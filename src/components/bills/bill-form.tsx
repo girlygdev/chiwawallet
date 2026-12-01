@@ -29,6 +29,8 @@ export type EditableBill = {
   remind: boolean;
   /** The card it's charged to (Nov 28); empty for Cash. */
   card_id: string | null;
+  /** The account it's paid from (task 2d-2); empty for Cash or a card. */
+  account_id: string | null;
 };
 
 export type BillFormResult = { ok?: true; formError?: string; fieldErrors?: Partial<Record<string, string>> };
@@ -37,7 +39,7 @@ type TotalsBill = { amount: number; frequency: BillFrequency; pay_slot: string }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
-const FIELD_ORDER = ["name", "amount", "dueDay", "firstDueMonth", "frequency", "paySlot", "categoryId", "cardId"] as const;
+const FIELD_ORDER = ["name", "amount", "dueDay", "firstDueMonth", "frequency", "paySlot", "categoryId", "cardId", "accountId"] as const;
 const SELECT = cn(inputClassName, "h-12 appearance-auto");
 /** Up to this many cards, Paid with is a segmented control (as on Add expense); more, a dropdown. */
 const SEGMENTED_CARDS = 3;
@@ -54,6 +56,7 @@ export function BillForm({
   bill,
   otherBills,
   cards = [],
+  accounts = [],
   onSave,
   onDeleteRequest,
   onDone,
@@ -69,6 +72,8 @@ export function BillForm({
   otherBills: TotalsBill[];
   /** Paid with's choices: the user's open credit cards (Nov 28). */
   cards?: { id: string; name: string }[];
+  /** And open accounts (task 2d-2). */
+  accounts?: { id: string; name: string }[];
   onSave: (input: BillFormInput) => Promise<BillFormResult>;
   onDeleteRequest?: () => void;
   onDone: () => void;
@@ -104,6 +109,7 @@ export function BillForm({
           paySlot: bill.pay_slot as BillFormInput["paySlot"],
           remind: bill.remind,
           cardId: bill.card_id ?? "",
+          accountId: bill.account_id ?? "",
         }
       : {
           name: "",
@@ -117,6 +123,7 @@ export function BillForm({
           paySlot: twicePaid ? "payday_1" : "every",
           remind: true,
           cardId: "",
+          accountId: "",
         },
   });
 
@@ -127,7 +134,23 @@ export function BillForm({
   const amountVaries = useWatch({ control, name: "amountVaries" });
   const cardId = useWatch({ control, name: "cardId" }) ?? "";
   const card = cards.find((c) => c.id === cardId);
-  const pickCard = (value: string) => setValue("cardId", value, { shouldValidate: errors.cardId != null });
+  // Accounts (task 2d-2). One "Paid with" control for Cash, accounts and
+  // cards; its value says which: "" (Cash), "account:<id>" or "card:<id>".
+  const accountId = useWatch({ control, name: "accountId" }) ?? "";
+  const account = accounts.find((a) => a.id === accountId);
+  const paidWith = cardId ? `card:${cardId}` : accountId ? `account:${accountId}` : "";
+  const paidWithOptions = [
+    { value: "", label: "Cash" },
+    ...accounts.map((a) => ({ value: `account:${a.id}`, label: a.name })),
+    ...cards.map((c) => ({ value: `card:${c.id}`, label: c.name })),
+  ];
+  const paidWithError = errors.cardId?.message ?? errors.accountId?.message;
+  const pickPaidWith = (value: string) => {
+    const [kind, picked = ""] = value.split(":");
+    const revalidate = { shouldValidate: paidWithError != null };
+    setValue("cardId", kind === "card" ? picked : "", revalidate);
+    setValue("accountId", kind === "account" ? picked : "", revalidate);
+  };
   const centavos = parsePesoInput(amountText);
   const validAmount = centavos != null && centavos > 0 ? centavos : null;
   const hasDay = Number.isInteger(dueDay) && dueDay >= 1 && dueDay <= 31;
@@ -150,7 +173,7 @@ export function BillForm({
     setFormError(undefined);
     // Send what was typed: the Server Action parses it again with the same schema.
     // The parsed card is null for Cash; the schema reads that back from "".
-    const input: BillFormInput = { ...values, amount: amountText, cardId: values.cardId ?? "" };
+    const input: BillFormInput = { ...values, amount: amountText, cardId: values.cardId ?? "", accountId: values.accountId ?? "" };
     startTransition(async () => {
       const result = await onSave(input);
       if (result.formError) setFormError(result.formError);
@@ -343,36 +366,35 @@ export function BillForm({
         )}
       </FieldShell>
 
-      {/* Paid with (Nov 28): Cash, or a card the bill is charged to. Only
-          with an open card (plus a closed one it's already on can't happen:
-          closing a card moves its bills back to Cash). */}
-      {cards.length > 0 && (
+      {/* Paid with (Nov 28, task 2d-2): Cash, an account it's paid from, or a
+          card it's charged to. Only with an open account or card (closing a
+          card or removing an account moves its bills back to Cash). */}
+      {paidWithOptions.length > 1 && (
         <div className="flex flex-col gap-1.5">
-          {cards.length <= SEGMENTED_CARDS ? (
+          {paidWithOptions.length <= SEGMENTED_CARDS + 1 ? (
             <Segmented
               name={`${id}-paid-with`}
               legend="Paid with"
-              options={[{ value: "", label: "Cash" }, ...cards.map((c) => ({ value: c.id, label: c.name }))]}
-              value={cardId}
-              onChange={pickCard}
-              wrap={cards.length === SEGMENTED_CARDS}
-              error={errors.cardId?.message}
+              options={paidWithOptions}
+              value={paidWith}
+              onChange={pickPaidWith}
+              wrap={paidWithOptions.length === SEGMENTED_CARDS + 1}
+              error={paidWithError}
             />
           ) : (
-            <FieldShell id={`${id}-paid-with`} label="Paid with" error={errors.cardId?.message}>
+            <FieldShell id={`${id}-paid-with`} label="Paid with" error={paidWithError}>
               {(describedBy) => (
                 <select
                   id={`${id}-paid-with`}
-                  value={cardId}
-                  onChange={(e) => pickCard(e.target.value)}
+                  value={paidWith}
+                  onChange={(e) => pickPaidWith(e.target.value)}
                   aria-describedby={describedBy}
-                  aria-invalid={errors.cardId ? true : undefined}
+                  aria-invalid={paidWithError ? true : undefined}
                   className={SELECT}
                 >
-                  <option value="">Cash</option>
-                  {cards.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
+                  {paidWithOptions.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
                     </option>
                   ))}
                 </select>
@@ -384,6 +406,7 @@ export function BillForm({
               Charged to {card.name} when you mark it paid. Your cash stays the same until you pay the card.
             </p>
           )}
+          {account && <p className="text-[13px] text-text-2">Paid from {account.name} when you mark it paid.</p>}
         </div>
       )}
 

@@ -114,6 +114,7 @@ export function DueCard({ items, periodStart, today }: { items: CurrentItem[]; p
                       paid: false,
                       pot: item.pot_id != null,
                       varies: item.varies,
+                      askFrom: item.pot_id != null || item.debt_id != null,
                     }}
                     label={item.pot_id != null ? "Add to pot" : "Mark paid"}
                   />

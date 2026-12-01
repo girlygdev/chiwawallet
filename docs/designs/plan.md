@@ -76,6 +76,7 @@ A sideways-scrolling row of period chips, inside `<nav aria-label="Payday period
 - The name in weight 800, a 13px detail line and the amount on the right.
 - **Detail lines:** "Recurring · Due Nov 22", "Recurring · Paid Nov 15", "Due Nov 25 · ₱4,000 left after", "Every 15th · Added Nov 15", "Split · half each payday".
 - Tapping the circle marks the item paid (same behaviour as on the Dashboard). Tapping the row opens the item to edit its amount, date or note.
+- **Paid from (added Dec 1, task 2d-2):** ticking a pot or debt item when the user has accounts opens a small sheet, "Add to Travel from…" or "Pay SPayLater from…", with Cash first and the account's balance before → after. With no accounts it stays one tap. Bills use the account set on the bill.
 
 ### Spending budget bar
 

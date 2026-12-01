@@ -4,11 +4,14 @@ import { Check, LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deleteTransaction, restoreTransaction } from "@/app/(app)/activity/actions";
-import { markPaid, unmarkPaid } from "@/app/(app)/plan/actions";
+import { listPayAccounts, markPaid, unmarkPaid } from "@/app/(app)/plan/actions";
 import { SubmitButton } from "@/components/auth/submit-button";
+import { FieldShell, inputClassName } from "@/components/auth/text-field";
 import { MoneyInput } from "@/components/money-input";
+import { Segmented } from "@/components/segmented";
 import { Sheet } from "@/components/sheet";
 import { useAppToast } from "@/components/transactions/add-transaction-provider";
+import { accountImpactLine } from "@/lib/accounts";
 import { formatPeso, formatPesoInput, parsePesoInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +24,17 @@ export type TickItem = {
   pot: boolean;
   /** A bill whose amount changes: ask for the real amount first. */
   varies: boolean;
+  /**
+   * A pot deposit or debt payment (task 2d-2): ask "Paid from" when the user
+   * has accounts. Bills use the account set on the bill, so they don't ask.
+   */
+  askFrom?: boolean;
 };
+
+type PayAccount = { id: string; name: string; balance: number };
+
+/** Up to this many accounts, "Paid from" is a segmented control (with Cash, four options); more, a dropdown. */
+const SEGMENTED_ACCOUNTS = 3;
 
 /**
  * Mark paid's behaviour, shared by the Plan's circle and the Bills and
@@ -52,10 +65,13 @@ export function useMarkPaid(item: TickItem) {
       }),
     });
 
-  const pay = (amountText?: string) =>
+  // "Paid from"'s choices, loaded when a pot or debt item is ticked (task 2d-2).
+  const [accounts, setAccounts] = useState<PayAccount[]>([]);
+
+  const pay = (amountText?: string, accountId?: string) =>
     new Promise<string | undefined>((resolve) =>
       startTransition(async () => {
-        const result = await markPaid(item.id, amountText);
+        const result = await markPaid(item.id, amountText, accountId);
         if (!result.saved) return resolve(result.formError ?? "Couldn't mark it paid.");
         const { transactionId, amount } = result.saved;
         router.refresh();
@@ -67,8 +83,18 @@ export function useMarkPaid(item: TickItem) {
     );
 
   const start = () => {
-    if (item.varies) setAsking(true);
-    else void pay().then((error) => error && toast(error));
+    if (!item.askFrom) {
+      if (item.varies) setAsking(true);
+      else void pay().then((error) => error && toast(error));
+      return;
+    }
+    // A pot or debt: with no accounts it's still one tap; with some, ask.
+    startTransition(async () => {
+      const list = await listPayAccounts();
+      setAccounts(list);
+      if (list.length > 0 || item.varies) setAsking(true);
+      else void pay().then((error) => error && toast(error));
+    });
   };
 
   const unpay = () =>
@@ -81,16 +107,17 @@ export function useMarkPaid(item: TickItem) {
       toast(`${item.name} is due again`, () => restoreTransaction(transactionId));
     });
 
-  const sheet = item.varies ? (
-    <Sheet
-      open={asking}
-      onOpenChange={(next) => !pending && setAsking(next)}
-      title={`How much was ${item.name}?`}
-      description="It changes each month. Enter what you actually paid."
-    >
-      {asking && <AmountForm item={item} pending={pending} onPay={pay} />}
-    </Sheet>
-  ) : null;
+  const sheet =
+    item.varies || item.askFrom ? (
+      <Sheet
+        open={asking}
+        onOpenChange={(next) => !pending && setAsking(next)}
+        title={item.varies ? `How much was ${item.name}?` : item.pot ? `Add to ${item.name} from…` : `Pay ${item.name} from…`}
+        description={item.varies ? "It changes each month. Enter what you actually paid." : "Where the money comes from."}
+      >
+        {asking && <PayForm item={item} accounts={accounts} pending={pending} onPay={pay} />}
+      </Sheet>
+    ) : null;
 
   return { pending, start, unpay, sheet };
 }
@@ -175,20 +202,26 @@ export function MarkPaidPill({ item, label = "Mark paid", className }: { item: T
   );
 }
 
-// A variable bill's real amount (bills.md §4: "Mark paid asks for the real
-// amount"), filled in with the estimate, with its effect in pesos.
-function AmountForm({
+// What Mark paid asks before paying. A variable amount (bills.md §4: "Mark
+// paid asks for the real amount"), filled in with the estimate; and "Paid
+// from" for a pot or debt when the user has accounts (task 2d-2), Cash first.
+// Each with its effect in pesos.
+function PayForm({
   item,
+  accounts,
   pending,
   onPay,
 }: {
   item: TickItem;
+  accounts: PayAccount[];
   pending: boolean;
-  onPay: (amountText: string) => Promise<string | undefined>;
+  onPay: (amountText: string | undefined, accountId: string | undefined) => Promise<string | undefined>;
 }) {
   const [text, setText] = useState(formatPesoInput(item.planned_amount));
+  const [accountId, setAccountId] = useState("");
   const [error, setError] = useState<string>();
-  const centavos = parsePesoInput(text);
+  const centavos = item.varies ? parsePesoInput(text) : item.planned_amount;
+  const account = accounts.find((a) => a.id === accountId);
 
   return (
     <form
@@ -198,15 +231,56 @@ function AmountForm({
         e.preventDefault();
         setError(undefined);
         if (centavos == null || centavos <= 0) return setError("Enter an amount above ₱0.");
-        setError(await onPay(text));
+        setError(await onPay(item.varies ? text : undefined, accountId || undefined));
       }}
     >
-      <MoneyInput id={`paid-${item.id}`} label="Amount paid" value={text} onChange={(e) => setText(e.target.value)} error={error} />
-      <p aria-live="polite" className="rounded-[14px] bg-mint px-4 py-3 text-sm font-bold text-link-hover">
-        {centavos != null && centavos > 0
-          ? `Pays ${formatPeso(centavos)} (planned ${formatPeso(item.planned_amount)}).`
-          : `Planned ${formatPeso(item.planned_amount)}.`}
-      </p>
+      {item.varies && (
+        <MoneyInput id={`paid-${item.id}`} label="Amount paid" value={text} onChange={(e) => setText(e.target.value)} error={error} />
+      )}
+      {accounts.length > 0 &&
+        (accounts.length <= SEGMENTED_ACCOUNTS ? (
+          <Segmented
+            name={`paid-from-${item.id}`}
+            legend="Paid from"
+            options={[{ value: "", label: "Cash" }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]}
+            value={accountId}
+            onChange={setAccountId}
+            wrap={accounts.length === SEGMENTED_ACCOUNTS}
+          />
+        ) : (
+          <FieldShell id={`paid-from-${item.id}`} label="Paid from">
+            {(describedBy) => (
+              <select
+                id={`paid-from-${item.id}`}
+                value={accountId}
+                onChange={(e) => setAccountId(e.target.value)}
+                aria-describedby={describedBy}
+                className={cn(inputClassName, "h-12 appearance-auto")}
+              >
+                <option value="">Cash</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </FieldShell>
+        ))}
+      <div aria-live="polite" className="flex flex-col gap-1 rounded-[14px] bg-mint px-4 py-3 text-sm font-bold text-link-hover">
+        <p>
+          {centavos != null && centavos > 0
+            ? item.varies
+              ? `Pays ${formatPeso(centavos)} (planned ${formatPeso(item.planned_amount)}).`
+              : `${item.pot ? "Adds" : "Pays"} ${formatPeso(centavos)}.`
+            : `Planned ${formatPeso(item.planned_amount)}.`}
+        </p>
+        {/* "BPI: ₱8,000 → ₱6,000" (lib/accounts.ts). */}
+        {account && centavos != null && centavos > 0 && (
+          <p>{accountImpactLine({ name: account.name, balance: account.balance, change: -centavos })}</p>
+        )}
+      </div>
+      {!item.varies && error && <p className="text-[13px] font-bold text-bad-fg">{error}</p>}
       <SubmitButton
         pending={pending}
         pendingLabel="Saving…"

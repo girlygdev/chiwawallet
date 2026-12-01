@@ -281,3 +281,42 @@ describe("accounts and transfers: other users", () => {
     expect((await anon.from("transfers").select("id")).error?.code).toBe(PERMISSION_DENIED);
   });
 });
+
+describe("mark_plan_item_paid: Paid from (task 2d-2)", () => {
+  const potItem = async (s: Setup) => {
+    const { data: pots } = await s.user.client.from("savings_pots").select("id").limit(1);
+    const { data: item } = await s.user.client
+      .from("plan_items")
+      .insert({ period_id: s.periodId, name: "Emergency", category_id: s.category["Savings pot"], planned_amount: 200_000, origin: "recurring", pot_id: pots![0].id })
+      .select("id")
+      .single();
+    return item!.id as string;
+  };
+  const pay = (s: Setup, item: string, paid_from?: string) =>
+    s.user.client.rpc("mark_plan_item_paid", { target_item: item, paid_on: "2026-11-20", paid_amount: 200_000, ...(paid_from ? { paid_from } : {}) });
+  const accountOf = async (s: Setup, id: string) =>
+    (await s.user.client.from("transactions").select("account_id").eq("id", id).single()).data!.account_id;
+
+  it("a pot deposit or debt payment takes the money from the account picked", async () => {
+    const s = await setUp();
+    const bpi = await addAccount(s);
+    const { data: id, error } = await pay(s, await potItem(s), bpi.id);
+    expect(error).toBeNull();
+    expect(await accountOf(s, id)).toBe(bpi.id);
+  });
+
+  it("without one, it's Cash, as before", async () => {
+    const s = await setUp();
+    const { data: id } = await pay(s, await potItem(s));
+    expect(await accountOf(s, id)).toBeNull();
+  });
+
+  it("refuses a removed account, and leaves the item unpaid", async () => {
+    const s = await setUp();
+    const bpi = await addAccount(s);
+    await remove(s, bpi.id);
+    const item = await potItem(s);
+    expect((await pay(s, item, bpi.id)).error?.code).toBe(CHECK_VIOLATION);
+    expect((await s.user.client.from("plan_items").select("paid_at").eq("id", item).single()).data!.paid_at).toBeNull();
+  });
+});

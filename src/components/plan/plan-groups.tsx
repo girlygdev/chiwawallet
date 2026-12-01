@@ -50,6 +50,8 @@ export const tickItem = (i: PlanRow): TickItem => ({
   paid: i.paid_at != null,
   pot: i.pot_id != null,
   varies: i.varies,
+  // A pot or debt asks "Paid from" when there are accounts (task 2d-2).
+  askFrom: i.pot_id != null || i.debt_id != null,
 });
 
 /** The row under the income: "Carried in" or, on the first period, "Starting balance". */

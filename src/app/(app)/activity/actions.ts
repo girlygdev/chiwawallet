@@ -5,7 +5,7 @@ import { chargedFor, loadCardCharges } from "@/lib/card-charges";
 import { firstDayOf, getOrCreatePeriod, loadEarlyStarts } from "@/lib/budget-periods";
 import { type EarlyPay, loadEarlyPay } from "@/lib/early-pay";
 import { isActiveOn, receivedSourceIds, sourcePayday } from "@/lib/income";
-import { type AccountKind, accountBalances } from "@/lib/accounts";
+import { type AccountChoice, loadAccountChoices } from "@/lib/account-choices";
 import { formatPeso } from "@/lib/money";
 import { type EarlyStarts, type PaySchedule, type PaySlot, scheduleFromBudget, todayInManila } from "@/lib/periods";
 import { debtLeft, debtPaid, debtPaymentSplit, type DebtTerms } from "@/lib/debts";
@@ -86,51 +86,12 @@ export type AddSheetData = {
   /** "Paid with" on the Expense tab (8b-3): every credit card, closed ones too (an old purchase may be on one). */
   cards: SheetCard[];
   /** "Paid with" and "Received in" (task 2d): every account with its balance, removed ones too. */
-  accounts: SheetAccountChoice[];
+  accounts: AccountChoice[];
   /** "Counts toward" on the Expense tab (Dec 1): the current period's one-off items. */
   oneOffs: SheetOneOff[];
   /** Paid early (Nov 28): the next payday's sources not logged yet, while within 5 days of it. */
   earlyPay: EarlyPay | null;
 };
-
-/** An account in "Paid with" and "Received in" (task 2d). */
-export type SheetAccountChoice = {
-  id: string;
-  name: string;
-  kind: AccountKind;
-  /** accountBalances(): what it holds now. */
-  balance: number;
-  /** Removed accounts aren't offered, except on a row already on one. */
-  removed: boolean;
-};
-
-/**
- * Every account with its balance (task 2d), removed ones too (an old row may
- * be on one), by name. Balances come from every row on an account and every
- * transfer, never stored.
- */
-async function loadSheetAccounts(): Promise<SheetAccountChoice[]> {
-  const supabase = await createClient();
-  const [accounts, rows, transfers] = await Promise.all([
-    supabase.from("accounts").select("id, name, kind, starting_balance, started_on, removed_at").order("name"),
-    supabase.from("transactions").select("account_id, type, amount, card_id, deleted_at").not("account_id", "is", null).is("deleted_at", null),
-    supabase.from("transfers").select("from_account_id, to_account_id, amount"),
-  ]);
-  for (const result of [accounts, rows, transfers]) {
-    if (result.error) throw new Error(`Couldn't load your accounts: ${result.error.message}`, { cause: result.error });
-  }
-  if (accounts.data!.length === 0) return [];
-  // The type strings are the four transaction types (check constraint).
-  const balances = accountBalances(null, accounts.data!, rows.data as Parameters<typeof accountBalances>[2], transfers.data!);
-  return accounts.data!.map((a) => ({
-    id: a.id,
-    name: a.name,
-    // The check constraint allows only these.
-    kind: a.kind as AccountKind,
-    balance: balances.accounts[a.id] ?? 0,
-    removed: a.removed_at != null,
-  }));
-}
 
 /**
  * "Paid with" or "Received in" (task 2d): the account must be one of the
@@ -238,7 +199,7 @@ export async function getAddSheetData(): Promise<AddSheetData> {
     loadEarlyPay(supabase, budget, today),
     loadEarlyStarts(supabase, budget.id),
     loadOneOffs(period.id),
-    loadSheetAccounts(),
+    loadAccountChoices(supabase),
   ]);
   for (const result of [categories, recent, rows, sources, budgetItems, potItems]) {
     if (result.error) throw new Error(`Couldn't load the add sheet: ${result.error.message}`, { cause: result.error });
@@ -708,9 +669,13 @@ async function writeSavings(input: SavingsFormInput, id: string | null): Promise
 
   if (values.direction === "debt") {
     if (id) return { formError: SOMETHING_WRONG };
-    return payDebt(budget, values.debtId!, values.amount, values.date);
+    const debtAccountProblem = await checkAccount(values.accountId, null);
+    if (debtAccountProblem) return debtAccountProblem;
+    return payDebt(budget, values.debtId!, values.amount, values.date, values.accountId);
   }
 
+  const accountProblem = await checkAccount(values.accountId, id);
+  if (accountProblem) return accountProblem;
   const pots = await loadSheetPots();
   const pot = pots.find((p) => p.id === values.potId);
   if (!pot) return { fieldErrors: { potId: "Pick a pot." } };
@@ -749,6 +714,8 @@ async function writeSavings(input: SavingsFormInput, id: string | null): Promise
       amount: values.amount,
       date: values.date,
       pot_id: values.potId,
+      // "Paid from" or "Into" (task 2d-2); a move always has none (the schema empties it).
+      account_id: values.accountId,
     };
 
     if (values.direction === "move") {
@@ -782,6 +749,7 @@ async function writeSavings(input: SavingsFormInput, id: string | null): Promise
           target_item: planned.id,
           paid_on: values.date,
           paid_amount: values.amount,
+          paid_from: values.accountId ?? undefined,
         });
         // 55000: its period is closed; save a plain deposit instead.
         if (!payError) return { ok: true, saved: { id: paidId, amount: values.amount, tickedOff: true } };
@@ -816,6 +784,8 @@ async function payDebt(
   debtId: string,
   amount: number,
   date: string,
+  /** "Paid from" (task 2d-2): an account, or null for Cash. */
+  accountId: string | null,
 ): Promise<SaveSavingsResult> {
   const supabase = await createClient();
   const [debt, payments, extraCategory, charges] = await Promise.all([
@@ -853,7 +823,12 @@ async function payDebt(
       if (ids.length) await supabase.from("transactions").update({ deleted_at: new Date().toISOString() }).in("id", ids);
     };
     const payItem = async (itemId: string, part: number) => {
-      const { data, error } = await supabase.rpc("mark_plan_item_paid", { target_item: itemId, paid_on: date, paid_amount: part });
+      const { data, error } = await supabase.rpc("mark_plan_item_paid", {
+        target_item: itemId,
+        paid_on: date,
+        paid_amount: part,
+        paid_from: accountId ?? undefined,
+      });
       if (error) throw error;
       ids.push(data);
     };
@@ -873,6 +848,7 @@ async function payDebt(
               amount: split.extra,
               date,
               debt_id: debtId,
+              account_id: accountId,
             })
             .select("id")
             .single();
