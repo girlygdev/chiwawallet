@@ -39,6 +39,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      accounts: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          name: string
+          removed_at: string | null
+          started_on: string
+          starting_balance: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          name: string
+          removed_at?: string | null
+          started_on?: string
+          starting_balance?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          name?: string
+          removed_at?: string | null
+          started_on?: string
+          starting_balance?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       budget_periods: {
         Row: {
           budget_id: string
@@ -457,6 +493,7 @@ export type Database = {
       }
       recurring_bills: {
         Row: {
+          account_id: string | null
           amount: number
           amount_varies: boolean
           budget_id: string
@@ -474,6 +511,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          account_id?: string | null
           amount: number
           amount_varies?: boolean
           budget_id: string
@@ -491,6 +529,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          account_id?: string | null
           amount?: number
           amount_varies?: boolean
           budget_id?: string
@@ -508,6 +547,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "recurring_bills_account_fkey"
+            columns: ["account_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "user_id"]
+          },
           {
             foreignKeyName: "recurring_bills_budget_fkey"
             columns: ["budget_id", "user_id"]
@@ -581,6 +627,7 @@ export type Database = {
       }
       transactions: {
         Row: {
+          account_id: string | null
           amount: number
           card_id: string | null
           category_id: string
@@ -599,6 +646,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          account_id?: string | null
           amount: number
           card_id?: string | null
           category_id: string
@@ -617,6 +665,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          account_id?: string | null
           amount?: number
           card_id?: string | null
           category_id?: string
@@ -635,6 +684,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "transactions_account_fkey"
+            columns: ["account_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "user_id"]
+          },
           {
             foreignKeyName: "transactions_card_fkey"
             columns: ["card_id", "user_id"]
@@ -686,6 +742,57 @@ export type Database = {
           },
         ]
       }
+      transfers: {
+        Row: {
+          amount: number
+          created_at: string
+          date: string
+          from_account_id: string | null
+          id: string
+          note: string | null
+          to_account_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          date: string
+          from_account_id?: string | null
+          id?: string
+          note?: string | null
+          to_account_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          date?: string
+          from_account_id?: string | null
+          id?: string
+          note?: string | null
+          to_account_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transfers_from_fkey"
+            columns: ["from_account_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "transfers_to_fkey"
+            columns: ["to_account_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -699,6 +806,10 @@ export type Database = {
       add_plan_items: {
         Args: { items: Json; target_period: string }
         Returns: number
+      }
+      check_account_open: {
+        Args: { account: string; user_id: string }
+        Returns: undefined
       }
       delete_category: {
         Args: { move_to?: string; target_category: string }

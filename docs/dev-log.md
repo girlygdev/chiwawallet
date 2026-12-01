@@ -2,6 +2,25 @@
 
 Newest entry first.
 
+## 2026-12-01 · Week 8 · 2a Accounts and transfers: data model
+- **What:** the database side of accounts. Nothing visible changes yet.
+  - `accounts`: name, kind (debit or e-wallet), starting balance, `started_on` (always the day it's added, Manila) and `removed_at`. Cash isn't a row: an empty `account_id` means Cash, like an empty `card_id`.
+  - `account_id` on `transactions` (any type; never on a credit card purchase, but allowed on a payment to a card) and on `recurring_bills` (never with a card).
+  - `transfers`: from and to (empty = Cash, never the same place), amount, date (not in the future), note.
+  - `mark_plan_item_paid()` takes a bill's account into its payment.
+  - Removing an account moves its bills back to Cash; a removed account can't be picked again, but rows already on it can still be edited.
+- **Files:** supabase/migrations/20261201110000_accounts.sql, src/lib/supabase/types.ts, tests/db/accounts.test.ts (new), docs/mvp-brief.md (scope, data model, launch checklist)
+- **Decisions:**
+  - Owner: accounts are separate from Cash; a starting balance is new money from the day it's added; every account counts in Safe to spend; deleted accounts keep their history.
+  - `started_on` can't be set or changed, so adding an account never changes a past period's money.
+  - Transfers have no period: they change no totals, so `start_period_early()` and closing a period don't need to know about them. They're hard deleted, since only transactions and plan items are soft-deleted (CLAUDE.md).
+  - An account with transactions or transfers can't be deleted (foreign key), only removed; an unused one can be.
+  - Starting balance is ₱0 or more; names are 1–40 characters, unique among accounts in use, and can't be "Cash".
+  - The transfer fee waits for 2e.
+- **Tests:** 18 database tests, written first and seen failing. 350 database and 755 unit tests, lint and typecheck pass.
+- **AI notes:** `types.ts` was edited by hand from the local generator's output (it formats differently from the hosted project's); every column matched. Regenerate from the project after `db push` to confirm.
+- **Next:** 2b, the money math (account balances; starting balances in Safe to spend and carry-over). Before deploying: `npx supabase db push` (20261201100000 and 20261201110000), regenerate types.ts, then `git push`.
+
 ## 2026-12-01 · Week 8 · Fix: a removed one-off's expenses go back to their category
 - **What:** answers the open question from the one-off targets entry. Removing a one-off that had expenses counted toward it left them counting nowhere. Now they count toward their category's budget again, on the Plan, the Dashboard and the add sheet's budget line.
 - **Files:** src/lib/plan.ts (`unlinkRemoved()`), src/lib/plan-periods.ts, src/app/(app)/activity/actions.ts, tests/lib/plan.test.ts, docs/designs/plan.md
