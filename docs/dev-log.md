@@ -2,6 +2,14 @@
 
 Newest entry first.
 
+## 2026-12-01 · Week 8 · Deploy: one-off targets and accounts
+- **What:** pushed migrations 20261201100000, 20261201110000, 20261201120000 and 20261201130000 to the hosted project (`npx supabase db push`, owner's go), then regenerated types.ts from it and pushed the code.
+- **Files:** src/lib/supabase/types.ts
+- **Decisions:** migrations before code, so the live app never queries tables that don't exist yet. The regenerated types matched the hand edits column for column; the only change is a `ComputedFields: never` line per table from the newer CLI.
+- **Tests:** typecheck and lint pass with the regenerated types.
+- **AI notes:** the first `db push` was blocked by Claude Code's permission check until the owner said to go ahead.
+- **Next:** try it on a phone: accounts, Paid with, ticking a pot, a transfer with a fee, one-off targets.
+
 ## 2026-12-01 · Week 8 · 2f Accounts on Activity and the Dashboard
 - **What:** the last accounts task: showing where money is.
   - Activity rows end with their account ("Meals · BPI", "Income · GCash"), and search finds it. Desktop adds it to the Type column.
