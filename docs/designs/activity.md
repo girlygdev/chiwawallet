@@ -32,6 +32,10 @@ Routes: `/activity` for the current period and `/activity?period=YYYY-MM-DD` for
 
 A 40px category tile, the name (weight 800), a 13px detail line "Category · note", and the amount on the right.
 
+**Accounts (added Dec 1, task 2f):** a row on an account ends its detail line with the account ("Meals · BPI", "Income · GCash"); search finds it too. Desktop adds it to the Type column ("Income · GCash").
+
+**Moved between accounts (added Dec 1, task 2f):** under the list, the period's transfers in their own card: an arrows tile, "BPI → GCash", "Dec 1 · ₱15 fee · ATM" and the amount with no sign, then "Moving money doesn't change your totals." They stay out of the totals, day nets, chips and search. Each opens Edit transfer on Accounts. A fee shows above as its own expense ("Transfer fee: BPI → GCash", Bank fees).
+
 | Type | Amount | Detail example |
 | --- | --- | --- |
 | Expense | −₱1,240, ink | Food · Weekly restock |

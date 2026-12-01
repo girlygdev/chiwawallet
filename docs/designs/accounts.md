@@ -69,7 +69,7 @@ Money moved between any two places: BPI → GCash (cash-in), GCash → Cash, BPI
 - **The fee** is an ordinary expense in **Bank fees** (Needs), from the From place, noted "Transfer fee: BPI → GCash". It's linked to its transfer: editing the transfer changes, adds or removes it; deleting the transfer deletes it.
 - **Recent transfers:** the 20 newest, under Where it is: "BPI → GCash", "Dec 1 · ₱15 fee · ATM", and the amount with no sign. Tapping one opens Edit transfer, which has **Delete transfer**.
 - **Delete** (level 2, hard delete): "Delete this transfer?", "The money goes back to where it came from." plus "Its ₱15 fee is deleted too." Keep it is focused first; no undo.
-- **Not yet (task 2f):** transfers in Activity.
+- **In Activity (task 2f):** listed under the period's transactions as "Moved between accounts" (`activity.md`).
 
 ## 6. Fix before building
 

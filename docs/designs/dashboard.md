@@ -35,9 +35,11 @@ Top to bottom, 16px side padding and 16–18px between sections:
    - Explanation line: "After ₱7,000 in bills, savings and debts still due this period."
    - **Spend bar:** a 10px Forest track with a `gold` fill set to money out ÷ this period's money (32%). Under it, "₱9,450 out so far" on the left and "of ₱30,000" on the right.
    - **Three small stats in a row:** Carry-in ₱5,000 · Income ₱25,000 · Cash now ₱20,550.
+     - **Changed Dec 1 (task 2f):** with an account added this period, the first stat reads "Carry-in + new" and includes its starting balance, so the three still add up.
 3. **Due this period:** a list card of unpaid and recently paid bills, debts and pot transfers, then a "See all" link that opens Plan.
 4. **Spending:** a card with up to three expense categories that have a planned amount, each with "₱3,240 / ₱6,000" and an 8px progress bar, then a "Plan" link.
 5. **Savings pots:** cards showing the name, a Fredoka 22px balance, an 8px bar and "43% of ₱30,000", then a "See all" link.
+   - **Where your money is (added Dec 1, task 2f):** after the pots, once there's an account: Cash and each account (removed ones only while they hold money) with its balance and an "Accounts" link. Worked out over the same rows as Cash now, so the rows add up to it.
 6. **50/30/20 check** (section 5).
 7. **Recent activity:** the last four transactions, then a "See all" link that opens Activity.
 

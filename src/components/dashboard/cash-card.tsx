@@ -1,6 +1,6 @@
 import { StartEarlyPrompt } from "@/components/dashboard/start-early";
 import { OpenAddSheetButton } from "@/components/transactions/add-transaction-provider";
-import { formatPeso } from "@/lib/money";
+import { cashCardStats, formatPeso } from "@/lib/money";
 import type { DashboardNumbers, perDay } from "@/lib/money";
 import type { EarlyPay, StartEarly } from "@/lib/early-pay";
 import { earlyPayLine } from "@/lib/income";
@@ -93,11 +93,12 @@ export function CashCard({
         )}
       </div>
 
-      {/* Three small stats (dashboard.md §2): Carry-in · Income · Cash now. */}
+      {/* Three small stats (dashboard.md §2): Carry-in · Income · Cash now (cashCardStats()). */}
       <dl className="grid grid-cols-3 gap-2 border-t border-white/20 pt-3">
-        <Stat label="Carry-in" value={numbers.carryIn} />
-        <Stat label="Income" value={numbers.income} />
-        <Stat label="Cash now" value={numbers.cashNow} />
+        {/* "Carry-in + new" once an account is added this period (task 2f). */}
+        {cashCardStats(numbers).map((s) => (
+          <Stat key={s.label} label={s.label} value={s.value} />
+        ))}
       </dl>
     </section>
   );

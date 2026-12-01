@@ -311,7 +311,7 @@ Each task fits in one session and ends with something you can check. Deploy from
 
 - [ ] Manifest, icons and Serwist service worker; test install on Android and iOS; add an iPhone install hint
 - [ ] Privacy notice and terms pages; consent checkbox saved with a timestamp
-- [ ] Export my data (CSV) and Delete my account
+- [ ] Export my data (CSV) and Delete my account. **Note (Dec 1):** the export must include accounts, each transaction's account, and transfers with their fees.
 - [ ] RLS test: user A cannot read or write user B's rows on any table
 - [ ] Turnstile on sign-up and login; Resend SMTP for auth emails
 - [ ] Demo account seed script (based on a made-up version of your plan), Try demo button, scheduled reset

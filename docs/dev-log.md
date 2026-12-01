@@ -2,6 +2,21 @@
 
 Newest entry first.
 
+## 2026-12-01 · Week 8 · 2f Accounts on Activity and the Dashboard
+- **What:** the last accounts task: showing where money is.
+  - Activity rows end with their account ("Meals · BPI", "Income · GCash"), and search finds it. Desktop adds it to the Type column.
+  - Activity lists the period's transfers under the list, as "Moved between accounts", outside totals, day nets and filters. Each opens Edit transfer on Accounts (which can now open any transfer, not only the 20 it lists).
+  - Dashboard: a **Where your money is** card (Cash and each account) once there's an account, linking to Accounts.
+  - The phone cash card's first stat reads "Carry-in + new" when an account was added this period, so the three stats still add up.
+- **Files:** src/lib/activity.ts (`rowLabels()` account, search), src/lib/money.ts (`cashCardStats()`); src/app/(app)/activity/page.tsx, dashboard/page.tsx, accounts/page.tsx; src/components/activity/activity-list.tsx, activity-transfers.tsx (new), dashboard/accounts-card.tsx (new), cash-card.tsx; tests/lib/activity.test.ts, money.test.ts; docs/designs/activity.md, dashboard.md, accounts.md, docs/mvp-brief.md
+- **Decisions:**
+  - Transfers sit in their own section rather than in the day groups, so the list's search, chips, day nets and desktop table stay transaction-only. They aren't money in or out.
+  - The Dashboard card's balances use the same rows as Cash now, so Cash + accounts always equals the hero.
+  - CSV export isn't built yet; its Week 8 box now notes it must include accounts, each transaction's account, and transfers with fees.
+- **Tests:** 4 unit tests, written first and seen failing. 802 unit and 356 database tests, lint, typecheck and build pass. A throwaway smoke test (not committed) on local Supabase checked Activity (the transfer section, "Transfer fee: BPI → GCash", "Bank fees · BPI"), Accounts, and the Dashboard card (Cash ₱5,000, BPI ₱7,985, GCash ₱2,000 = ₱14,985, and "Carry-in + new").
+- **AI notes:** a sed edit to the smoke script turned `\n` into real line breaks; fixed with the editor.
+- **Next:** accounts are done. Before deploying: `npx supabase db push` (four new migrations: one-off targets, accounts, mark-paid-from, transfer fees), regenerate types.ts from the project, then `git push`. Try on a phone: add accounts, pay from them, tick a pot, move money with a fee.
+
 ## 2026-12-01 · Week 8 · 2e Transfers with an optional fee
 - **What:** move money between any two of Cash and the accounts.
   - **Move money** on the Accounts screen opens a sheet: From, To, amount, optional **Fee**, date and note, showing "BPI ₱10,000 → ₱7,985 · GCash ₱1,500 → ₱3,500" before saving.

@@ -331,6 +331,8 @@ function DesktopTable({ days, today, actions }: { days: Days; today: string; act
                     {typeLabel(row.type)}
                     {/* "Expense · BPI card" (8b-3); a payment to a card isn't tagged. */}
                     {row.type === "expense" && row.card && ` · ${row.card.name}`}
+                    {/* "Income · GCash" (task 2f): the account, on any type. */}
+                    {row.account && ` · ${row.account.name}`}
                   </td>
                   <td className="px-4 py-2.5 text-right">
                     <Amount row={row} className="text-base" />

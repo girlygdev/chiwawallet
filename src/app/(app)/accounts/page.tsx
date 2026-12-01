@@ -97,7 +97,8 @@ async function AccountsContent() {
     ...accounts.map((a) => ({ id: a.id, name: a.name, balance: balances.accounts[a.id] ?? 0, removed: a.removed_at != null })),
   ];
   const nameOf = (id: string | null) => transferPlaces.find((p) => p.id === id)?.name ?? "";
-  const recent: EditableTransfer[] = transfers.data!.slice(0, RECENT_TRANSFERS).map((t) => {
+  // Every transfer can be opened (Activity links to older ones too); the list shows the newest.
+  const editable: EditableTransfer[] = transfers.data!.map((t) => {
     // At most one fee per transfer; a fee deleted on its own in Activity doesn't count.
     const fee = t.fee as unknown as { amount: number; deleted_at: string | null } | null;
     return {
@@ -110,6 +111,7 @@ async function AccountsContent() {
       note: t.note,
     };
   });
+  const recent = editable.slice(0, RECENT_TRANSFERS);
 
   const sheetAccounts: SheetAccount[] = open.map((a) => ({
     id: a.id,
@@ -259,7 +261,7 @@ async function AccountsContent() {
       </div>
 
       <AccountSheet accounts={sheetAccounts} />
-      <TransferSheet places={transferPlaces} transfers={recent} today={today} firstPeriodStart={first.data?.start_date ?? today} />
+      <TransferSheet places={transferPlaces} transfers={editable} today={today} firstPeriodStart={first.data?.start_date ?? today} />
     </>
   );
 }

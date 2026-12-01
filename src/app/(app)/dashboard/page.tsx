@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { CashCard, EarlyPayPrompt, PayPrompt } from "@/components/dashboard/cash-card";
 import { DueCard } from "@/components/dashboard/due-card";
 import { GetStartedCard } from "@/components/dashboard/get-started-card";
+import { AccountsCard, type PlaceRow } from "@/components/dashboard/accounts-card";
 import { NextPeriodCard } from "@/components/dashboard/next-period-card";
 import { PeriodSwitcher } from "@/components/dashboard/period-switcher";
 import { type PotCard, PotsCard } from "@/components/dashboard/pots-card";
@@ -19,8 +20,8 @@ import { PageHeader } from "@/components/shell/page-header";
 import { PageShell } from "@/components/shell/page-shell";
 import { Skeleton, SkeletonRegion } from "@/components/skeleton";
 import type { ActivityRow } from "@/lib/activity";
-import { startingMoney } from "@/lib/accounts";
-import { firstDayOf, getOrCreatePeriod, loadAccountStarts, loadEarlyStarts, periodOf } from "@/lib/budget-periods";
+import { type AccountKind, accountBalances, startingMoney } from "@/lib/accounts";
+import { firstDayOf, getOrCreatePeriod, loadEarlyStarts, periodOf } from "@/lib/budget-periods";
 import { checklistSteps, potStarted } from "@/lib/checklist";
 import { loadEarlyPay, loadStartEarly } from "@/lib/early-pay";
 import { isChecklistDismissed } from "@/lib/checklist-cookie";
@@ -92,15 +93,15 @@ async function DashboardBody() {
       .order("created_at", { ascending: true }),
     supabase
       .from("transactions")
-      .select("type, amount, deleted_at, card_id, income_source_id, category_id")
+      .select("type, amount, deleted_at, card_id, account_id, income_source_id, category_id")
       .eq("period_id", row.id)
       .is("deleted_at", null),
-    // Every earlier transaction, for carry-in (type and amount only).
-    supabase.from("transactions").select("type, amount, deleted_at, card_id").lt("date", firstDayOf(row)).is("deleted_at", null),
+    // Every earlier transaction, for carry-in (and, with account_id, each account's balance).
+    supabase.from("transactions").select("type, amount, deleted_at, card_id, account_id").lt("date", firstDayOf(row)).is("deleted_at", null),
     supabase
       .from("transactions")
       .select(
-        "id, type, amount, card_id, date, note, created_at, deleted_at, period_id, category:categories(id, name, icon, color), source:income_sources(name), card:debts!transactions_card_fkey(name)",
+        "id, type, amount, card_id, date, note, created_at, deleted_at, period_id, category:categories(id, name, icon, color), source:income_sources(name), card:debts!transactions_card_fkey(name), account:accounts!transactions_account_fkey(name)",
       )
       .is("deleted_at", null)
       .order("date", { ascending: false })
@@ -116,12 +117,35 @@ async function DashboardBody() {
   type Rows = Parameters<typeof dashboardNumbers>[1];
   // Accounts' starting balances (Dec 1): carried in if added before this
   // period, this period's money if added during it.
-  const accounts = await loadAccountStarts(supabase);
+  const [accountRows, transferRows] = await Promise.all([
+    supabase.from("accounts").select("id, name, kind, starting_balance, started_on, removed_at").order("name"),
+    supabase.from("transfers").select("from_account_id, to_account_id, amount"),
+  ]);
+  for (const result of [accountRows, transferRows]) {
+    if (result.error) throw new Error(`Couldn't load the dashboard: ${result.error.message}`, { cause: result.error });
+  }
+  const accounts = accountRows.data!;
   const firstDay = firstDayOf(row);
   const numbers = dashboardNumbers(budget.opening_balance, earlierRows.data as Rows, periodRows.data as Rows, {
     earlier: startingMoney(accounts, { before: firstDay }),
     period: startingMoney(accounts, { from: firstDay }),
   });
+  // Where your money is (task 2f): over the same rows as cash now, so Cash
+  // plus every account is exactly the hero's cash now.
+  const balances = accountBalances(
+    budget.opening_balance,
+    accounts,
+    [...earlierRows.data!, ...periodRows.data!] as Parameters<typeof accountBalances>[2],
+    transferRows.data!,
+  );
+  const places: PlaceRow[] = [
+    { id: "cash", name: "Cash", kind: "cash", balance: balances.cash },
+    // Open accounts, and removed ones still holding money (they still count).
+    ...accounts
+      .filter((a) => a.removed_at == null || (balances.accounts[a.id] ?? 0) !== 0)
+      // The check constraint allows only these kinds.
+      .map((a) => ({ id: a.id, name: a.name, kind: a.kind as AccountKind, balance: balances.accounts[a.id] ?? 0 })),
+  ];
 
   // Safe to spend (dashboard.md §1): cash now − what's still due, from this
   // period's plan items, opened (created and synced) like the Plan does.
@@ -319,6 +343,8 @@ async function DashboardBody() {
         <div className="flex flex-col gap-4 md:gap-6 lg:col-start-2 lg:row-span-3 lg:row-start-1">
           {/* With no pots: the empty card on desktop only (§4). */}
           <PotsCard pots={pots} />
+          {/* Only once there's an account (task 2f). */}
+          <AccountsCard places={places} />
           {/* Hidden until money out reaches ₱1,000 (dashboard.md §5). */}
           {split.show && <SplitCard groups={split.groups} />}
           {/* Hidden until there's something in it (§4). */}

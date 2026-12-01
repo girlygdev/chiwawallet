@@ -65,6 +65,19 @@ describe("rowLabels: a row's name and detail line", () => {
     });
   });
 
+  it("tags a row with its account, whatever its type (task 2f)", () => {
+    expect(rowLabels({ ...lunch, account: { name: "BPI" } }).detail).toBe("Food · BPI");
+    expect(rowLabels({ ...pay, account: { name: "GCash" } }).detail).toBe("Income · GCash");
+    // A payment to a card from an account says the account.
+    expect(rowLabels(row({ type: "debt_payment", amount: 1, note: "Card bill", card: { name: "BPI card" }, account: { name: "BPI" } })).detail).toBe(
+      "Food · BPI",
+    );
+  });
+
+  it("finds rows by their account's name", () => {
+    expect(filterRows([{ ...lunch, account: { name: "GCash" } }, groceries], { type: "all", query: "gcash", categoryId: "" })).toHaveLength(1);
+  });
+
   it("doesn't tag a payment to a card (it isn't paid with it)", () => {
     expect(rowLabels(row({ type: "debt_payment", amount: 1, note: "Card bill", card: { name: "BPI card" } })).detail).toBe("Food");
   });

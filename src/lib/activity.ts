@@ -18,6 +18,12 @@ export type ActivityRow = TransactionRow & {
    * since transactions point at debts twice. Left out where it isn't loaded.
    */
   card?: { name: string } | null;
+  /**
+   * The account it was paid from or went into (task 2f), loaded with
+   * `account:accounts!transactions_account_fkey(name)`. Empty for Cash; left
+   * out where it isn't loaded.
+   */
+  account?: { name: string } | null;
 };
 
 /** The filter chips (fix #2: the four desktop types on both). */
@@ -29,12 +35,15 @@ export type ActivityFilter = "all" | "spending" | "income" | "savings";
  * - pay from a source: the source ("Main job", "Income")
  * - one-time income: its name, saved as the note ("Bonus", "Income · One-time")
  * - a purchase on a card adds the card to the detail ("Food · BPI card", 8b-3)
+ * - a row on an account adds the account ("Food · BPI", "Income · GCash"; task 2f)
  */
 export function rowLabels(row: ActivityRow): { name: string; detail: string } {
   const labels = baseLabels(row);
   // Only purchases: a payment to the card isn't paid with it.
-  if (row.type === "expense" && row.card) return { ...labels, detail: `${labels.detail} · ${row.card.name}` };
-  return labels;
+  const card = row.type === "expense" && row.card ? ` · ${row.card.name}` : "";
+  // Any type; never with a card purchase (the database refuses both).
+  const account = row.account ? ` · ${row.account.name}` : "";
+  return { ...labels, detail: `${labels.detail}${card}${account}` };
 }
 
 function baseLabels(row: ActivityRow): { name: string; detail: string } {
@@ -80,7 +89,7 @@ export function filterRows(
     if (categoryId && row.category.id !== categoryId) return false;
     if (!needle) return true;
     const { name, detail } = rowLabels(row);
-    return [name, detail, row.note, row.category.name, row.source?.name, row.card?.name].some((text) =>
+    return [name, detail, row.note, row.category.name, row.source?.name, row.card?.name, row.account?.name].some((text) =>
       text?.toLocaleLowerCase("en").includes(needle),
     );
   });

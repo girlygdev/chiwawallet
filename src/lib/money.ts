@@ -238,6 +238,21 @@ export function spentSplit(
  * carried in", plus "+ ₱1,000 from savings" for net withdrawals from pots
  * (the rest of periodMoney). A negative carry-in reads "− ₱200 carried in".
  */
+/**
+ * The phone cash card's three small stats (dashboard.md §2): Carry-in ·
+ * Income · Cash now. Accounts added this period (task 2f) join the first
+ * one as "Carry-in + new", since they're money the period started with.
+ */
+export function cashCardStats(
+  numbers: Pick<DashboardNumbers, "carryIn" | "income" | "added" | "cashNow">,
+): { label: string; value: number }[] {
+  return [
+    numbers.added > 0 ? { label: "Carry-in + new", value: numbers.carryIn + numbers.added } : { label: "Carry-in", value: numbers.carryIn },
+    { label: "Income", value: numbers.income },
+    { label: "Cash now", value: numbers.cashNow },
+  ];
+}
+
 export function periodMoneyLine(
   numbers: Pick<DashboardNumbers, "carryIn" | "income" | "periodMoney"> & { added?: number },
 ): string {

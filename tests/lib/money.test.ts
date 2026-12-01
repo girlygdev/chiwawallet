@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dashboardNumbers, formatPeso, formatPesoInput, parsePesoInput, perDay, safeToSpend, spentSplit, stillDueTotal, periodMoneyLine } from "@/lib/money";
+import { dashboardNumbers, formatPeso, formatPesoInput, parsePesoInput, perDay, safeToSpend, spentSplit, stillDueTotal, periodMoneyLine, cashCardStats } from "@/lib/money";
 import { cashOnHand, periodTotals } from "@/lib/transactions";
 
 describe("formatPesoInput: centavos → what an input shows", () => {
@@ -365,5 +365,21 @@ describe("spentSplit with a credit card (8b-1)", () => {
     expect(split.groups.wants.amount).toBe(120_000);
     expect(split.groups.needs.amount).toBe(80_000);
     expect(split.base).toBe(200_000);
+  });
+});
+
+describe("cashCardStats: the phone's three small stats (task 2f)", () => {
+  const numbers = { carryIn: 500_000, income: 2_500_000, added: 0, cashNow: 2_982_000 };
+
+  it("Carry-in · Income · Cash now, as before", () => {
+    expect(cashCardStats(numbers)).toEqual([
+      { label: "Carry-in", value: 500_000 },
+      { label: "Income", value: 2_500_000 },
+      { label: "Cash now", value: 2_982_000 },
+    ]);
+  });
+
+  it("an account added this period joins the first stat, so the three still add up", () => {
+    expect(cashCardStats({ ...numbers, added: 1_000_000, cashNow: 3_982_000 })[0]).toEqual({ label: "Carry-in + new", value: 1_500_000 });
   });
 });

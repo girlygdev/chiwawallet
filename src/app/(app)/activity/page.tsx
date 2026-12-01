@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ActivityEmpty } from "@/components/activity/activity-empty";
 import { ActivityList } from "@/components/activity/activity-list";
+import { type ActivityTransfer, ActivityTransfers } from "@/components/activity/activity-transfers";
 import { PeriodBar } from "@/components/activity/period-bar";
 import { ActivitySearchButton, ActivitySearchProvider } from "@/components/activity/search-context";
 import { PageHeader } from "@/components/shell/page-header";
@@ -80,7 +81,7 @@ async function ActivityContent({ searchParams }: { searchParams: PageProps<"/act
     const { data, error } = await supabase
       .from("transactions")
       .select(
-        "id, type, amount, card_id, date, note, created_at, deleted_at, category:categories(id, name, icon, color), source:income_sources(name), card:debts!transactions_card_fkey(name)",
+        "id, type, amount, card_id, date, note, created_at, deleted_at, category:categories(id, name, icon, color), source:income_sources(name), card:debts!transactions_card_fkey(name), account:accounts!transactions_account_fkey(name)",
       )
       .eq("period_id", periodRow.id)
       .is("deleted_at", null)
@@ -92,6 +93,33 @@ async function ActivityContent({ searchParams }: { searchParams: PageProps<"/act
     // only the four types. Each row has exactly one category (not null).
     rows = data as unknown as ActivityRow[];
   }
+
+  // Transfers in this period's days (task 2f), newest first: listed apart,
+  // never in the totals. Their fees are ordinary expense rows above.
+  const { data: transferRows, error: transfersError } = await supabase
+    .from("transfers")
+    .select(
+      "id, amount, date, note, from:accounts!transfers_from_fkey(name), to:accounts!transfers_to_fkey(name), fee:transactions!transfers_fee_fkey(amount, deleted_at)",
+    )
+    .gte("date", period.firstDay)
+    .lte("date", period.end)
+    .order("date", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (transfersError) throw new Error(`Couldn't load transfers: ${transfersError.message}`, { cause: transfersError });
+  const transfers: ActivityTransfer[] = transferRows.map((t) => {
+    // Each link is one row or none (none = Cash; a fee deleted on its own doesn't count).
+    const one = <T,>(v: unknown) => v as T | null;
+    const fee = one<{ amount: number; deleted_at: string | null }>(t.fee);
+    return {
+      id: t.id,
+      from: one<{ name: string }>(t.from)?.name ?? "Cash",
+      to: one<{ name: string }>(t.to)?.name ?? "Cash",
+      amount: t.amount,
+      date: t.date,
+      fee: fee && fee.deleted_at == null ? fee.amount : 0,
+      note: t.note,
+    };
+  });
 
   const totals = periodTotals(rows);
   const nav = periodNav(period, schedule, limits, early);
@@ -149,6 +177,8 @@ async function ActivityContent({ searchParams }: { searchParams: PageProps<"/act
           periodLabel={isCurrent ? "this period" : formatPeriodRange(period.start, period.end)}
         />
       )}
+
+      <ActivityTransfers transfers={transfers} />
     </>
   );
 }
