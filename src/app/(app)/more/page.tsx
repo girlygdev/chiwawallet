@@ -1,10 +1,12 @@
 import { ChevronRight, Shapes } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { PlaceholderPage } from "@/components/shell/placeholder-page";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { CATEGORIES_HREF } from "@/lib/categories";
 import { MoneySection } from "./money-section";
+import { MoreProfileCard, MoreProfileCardSkeleton } from "./profile-card";
 
 export const metadata: Metadata = { title: "More · Chiwawallet" };
 
@@ -17,6 +19,10 @@ const HEADING = "text-[13px] font-extrabold tracking-wide text-text-3 uppercase"
 export default function MorePage() {
   return (
     <PlaceholderPage title="More" mobile="title" showLogOut>
+      {/* Cache Components: the card reads the login (cookies), so it streams in. */}
+      <Suspense fallback={<MoreProfileCardSkeleton />}>
+        <MoreProfileCard />
+      </Suspense>
       <MoneySection />
       <section aria-labelledby="budget-title" className="flex flex-col gap-2">
         <h2 id="budget-title" className={HEADING}>

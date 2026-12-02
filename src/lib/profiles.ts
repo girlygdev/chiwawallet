@@ -14,3 +14,23 @@ export async function getMyProfile(supabase: SupabaseClient<Database>): Promise<
   }
   return data;
 }
+
+/**
+ * How someone signs in, from their Supabase auth identities (Settings ›
+ * Profile, 8c). `email` means they have a password; a Google-only account
+ * doesn't, so its Change password button reads "Set a password". With no
+ * identities listed, assume email (sign-up's default).
+ */
+export function signInMethods(identities: { provider: string }[] | undefined): {
+  email: boolean;
+  google: boolean;
+  line: string;
+} {
+  const providers = new Set((identities ?? []).map((i) => i.provider));
+  const google = providers.has("google");
+  const email = providers.has("email") || !google;
+  const line = email
+    ? `Signed in with email · Google ${google ? "connected" : "not connected"}`
+    : "Signed in with Google · No password yet";
+  return { email, google, line };
+}

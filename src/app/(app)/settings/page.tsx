@@ -1,40 +1,92 @@
 import { ChevronRight, Shapes } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PlaceholderPage } from "@/components/shell/placeholder-page";
+import { Suspense } from "react";
+import { ProfileCard } from "@/components/settings/profile-card";
+import { type SettingsLink, SettingsNav } from "@/components/settings/settings-nav";
+import { SettingsSection } from "@/components/settings/settings-section";
+import { LogOutButton } from "@/components/shell/log-out-button";
+import { PageHeader } from "@/components/shell/page-header";
+import { PageShell } from "@/components/shell/page-shell";
+import { Skeleton, SkeletonRegion } from "@/components/skeleton";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { CATEGORIES_HREF } from "@/lib/categories";
+import { signInMethods } from "@/lib/profiles";
+import { requireAppUser } from "@/lib/require-app-user";
 
 export const metadata: Metadata = { title: "Settings · Chiwawallet" };
 
-// Built in Week 8 (settings.md). Log out lives here on desktop. Categories
-// came early (3h) as a link to the category list; Week 8 replaces it with the
-// spec's Categories card (group chips, Manage categories, + New category).
+// Settings (settings.md §1, task 8c): a section menu on desktop and one card
+// per section, each saving on its own. Phones see the same cards stacked;
+// More links to them. Budget joins in 8l and Privacy & data in 8d;
+// Reminders stay hidden until push notifications (v1.1, owner Dec 2).
+const LINKS: SettingsLink[] = [
+  { id: "profile", label: "Profile" },
+  { id: "categories", label: "Categories" },
+  { id: "appearance", label: "Appearance" },
+  { id: "account", label: "Account" },
+];
+
 export default function SettingsPage() {
   return (
-    <PlaceholderPage
-      title="Settings"
-      mobile={{ backHref: "/more", backLabel: "Back to More" }}
-      showLogOut
-      soon={false}
-    >
-      <section aria-labelledby="settings-categories" className="flex w-full max-w-2xl flex-col gap-2">
-        <h2 id="settings-categories" className="text-[13px] font-extrabold tracking-wide text-text-3 uppercase">
-          Categories
-        </h2>
-        <Link
-          href={CATEGORIES_HREF}
-          className="flex min-h-14 items-center gap-3 rounded-2xl border-[1.5px] border-line bg-surface px-3.5 py-3 outline-link hover:bg-bg focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-mint text-link-hover">
-            <Shapes aria-hidden size={20} />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="font-extrabold text-ink">Manage categories</span>
-            <span className="truncate text-[13px] text-text-3">Names, icons and 50/30/20 groups</span>
-          </span>
-          <ChevronRight aria-hidden size={20} className="shrink-0 text-text-3" />
-        </Link>
-      </section>
-    </PlaceholderPage>
+    <PageShell>
+      <PageHeader title="Settings" mobile={{ backHref: "/more", backLabel: "Back to More" }} />
+      <div className="flex w-full max-w-4xl gap-6">
+        <SettingsNav links={LINKS} />
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          {/* Cache Components: the profile and email need the login (cookies). */}
+          <Suspense fallback={<ProfileSkeleton />}>
+            <ProfileSection />
+          </Suspense>
+
+          <SettingsSection id="categories" title="Categories" hint="Names, icons and 50/30/20 groups">
+            <Link
+              href={CATEGORIES_HREF}
+              className="flex min-h-14 items-center gap-3 rounded-2xl border-[1.5px] border-line px-3.5 py-3 outline-link hover:bg-bg focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-mint text-link-hover">
+                <Shapes aria-hidden size={20} />
+              </span>
+              <span className="flex-1 font-extrabold text-ink">Manage categories</span>
+              <ChevronRight aria-hidden size={20} className="shrink-0 text-text-3" />
+            </Link>
+          </SettingsSection>
+
+          <SettingsSection id="appearance" title="Appearance" hint="Light, dark or match your device">
+            <ThemeToggle variant="labels" saveToProfile />
+          </SettingsSection>
+
+          <SettingsSection id="account" title="Account" hint="Log out on this device only">
+            <div className="w-full max-w-sm">
+              <LogOutButton />
+            </div>
+          </SettingsSection>
+        </div>
+      </div>
+    </PageShell>
+  );
+}
+
+async function ProfileSection() {
+  const { user, profile } = await requireAppUser();
+  const methods = signInMethods(user.identities);
+  return (
+    <SettingsSection id="profile" title="Profile">
+      <ProfileCard
+        name={profile.display_name ?? ""}
+        email={user.email ?? ""}
+        verified={user.email_confirmed_at != null}
+        hasPassword={methods.email}
+        methodsLine={methods.line}
+      />
+    </SettingsSection>
+  );
+}
+
+function ProfileSkeleton() {
+  return (
+    <SkeletonRegion className="w-full">
+      <Skeleton className="h-[420px] rounded-[20px]" />
+    </SkeletonRegion>
   );
 }

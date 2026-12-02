@@ -2,6 +2,21 @@
 
 Newest entry first.
 
+## 2026-12-02 · Week 8 · 8c Settings: Profile
+- **What:**
+  - Settings is a real page now: a section menu on desktop (Profile, Categories, Appearance, Account) with one card per section; phones see the cards stacked.
+  - **Profile:** edit "What should we call you?" (Save name, "Name saved" toast; the chip and greetings update), the email with a Verified tag and "Contact us to change your email", **Change password** (emails a reset link; "Set a password" for Google-only accounts), and "Signed in with email · Google not connected".
+  - More gets its profile card (initial, name, email, pay schedule), opening `/settings/profile`.
+- **Files:** src/lib/profiles.ts (`signInMethods()`), src/lib/validation/profile.ts (new), src/lib/app-url.ts (new, moved from (auth)/actions.ts); src/app/(app)/settings/page.tsx, settings/actions.ts (new), settings/profile/page.tsx (new), (auth)/actions.ts, more/page.tsx, more/profile-card.tsx (new); src/components/settings/profile-card.tsx, settings-nav.tsx, settings-section.tsx (new), shell/placeholder-page.tsx; tests/lib/validation/profile.test.ts (new); docs/designs/settings.md, docs/week-8-tasks.md
+- **Decisions:**
+  - Owner: Change password sends a reset email to the account's own address, not a form, so a stolen session can't change it.
+  - No migration: `display_name` was already in the column grants with a 1–40 check.
+  - Phones get the stacked Settings cards too, instead of the old bare page (small change from the plan, which said phones stay as they are).
+  - Removed the `soon` prop added this morning: Settings no longer uses the placeholder.
+- **Tests:** 7 new unit tests, written first and seen failing. Lint, typecheck, all unit tests and `npm run build` pass. **Not checked in a browser:** Docker (local Supabase) wasn't running.
+- **AI notes:** moved `appUrl()` to `lib/app-url.ts` so both actions files share it; the reset link uses the same `/auth/reset` redirect as Forgot password, already in Supabase's allowed URLs.
+- **Next:** check Settings and More in a browser, then 8d (Privacy Notice and Terms).
+
 ## 2026-12-02 · Week 8 · Planned the rest of Week 8
 - **What:** wrote tasks 8c–8l into week-8-tasks.md: Profile settings, Privacy Notice and Terms, Export, Delete account, the RLS sweep, Resend and Turnstile, the demo account, the Supabase ping, Budget settings and the live check.
 - **Files:** docs/week-8-tasks.md

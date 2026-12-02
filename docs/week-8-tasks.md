@@ -32,7 +32,7 @@ Decisions, Dec 2:
 - `fflate` is approved for the export zip.
 - Turnstile: load Cloudflare's script directly, no package (Claude's default; say if you want a package).
 
-- [ ] **8c. Settings: Profile.** settings.md §1. The desktop Settings page gets its section layout (section menu, one card per section); phones get a Profile page from More (fix #4).
+- [x] **8c. Settings: Profile.** Done Dec 2 (lint, typecheck, unit tests and build pass; not checked in a browser: local Supabase was off). `signInMethods()` in `lib/profiles.ts`, `profileSchema`; `updateDisplayName()` and `sendPasswordEmail()` in `settings/actions.ts`; `profile-card.tsx`, `settings-nav.tsx`, `settings-section.tsx`; `/settings/profile`; More's profile card. Change password is an emailed link (owner). settings.md §1. The desktop Settings page gets its section layout (section menu, one card per section); phones get a Profile page from More (fix #4).
   - Edit "What should we call you?" (`profiles.display_name`), Zod on the server, saves on its own with a toast.
   - Email with a "Verified" tag, and "Contact us to change your email" (fix #6).
   - **Change password:** sends the existing reset email, or a logged-in form; decide when building.

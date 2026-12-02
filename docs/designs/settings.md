@@ -21,6 +21,7 @@ Routes: `/settings` (desktop, one page with anchors), `/settings/budget`, `/sett
 | Privacy & data | **Download CSV** ("Every budget, transaction, pot and debt as CSV files") · the consent line · links to the Privacy Notice and Terms · **Contact us about your data** |
 | Account | **Log out** ("On this device only") · **Delete account** ("Permanently removes your account and all budget data. Export first if you want a copy. This can't be undone.") with a destructive button |
 
+- **Built Dec 2 (8c):** Profile, Categories, Appearance and Account. The name saves with its own **Save name** button and a "Name saved" toast. **Change password** emails the user a reset link instead of a form on the page (owner, Dec 2); Google-only accounts see **Set a password** and "Signed in with Google · No password yet". Phones get the same cards stacked, without the menu. Budget comes in 8l, Privacy & data in 8d; Reminders are hidden until v1.1 (fix #3, owner Dec 2).
 - **Consent line:** "You agreed to the Privacy Notice on **Nov 14, 2026**. Your data is only used to run Chiwawallet and is never sold." The date comes from `profiles.consent_at`.
 - **Reminder switches** save to `profiles.bill_reminders`, `payday_summary` and `mid_period_checkin` (defaults: on, on, off).
 - **Theme** saves to `profiles.theme` (`light` / `dark` / `system`) and applies right away.
@@ -108,6 +109,6 @@ The demo account can't be deleted: hide the Delete account option for it.
 1. **Leaving reason vs. privacy:** if you store the "Why are you leaving?" answer after deletion, store it with no user ID or email, and say so: "Saved without your name or email." Or drop the field.
 2. **"Erased within 30 days, including backups":** the free Supabase plan has no automatic backups, but your monthly manual exports are backups. Delete the user from those too, or change the line to "Erased right away. Copies in our monthly backups are removed within 30 days."
 3. **Reminders promise notifications** the MVP doesn't send (push is v1.1). Until then, label them "Shows on your dashboard", or hide the section.
-4. **Mobile Profile and Reminders pages** aren't designed. Reuse the desktop section cards as stacked mobile pages reached from More.
+4. **Mobile Profile and Reminders pages** aren't designed. Reuse the desktop section cards as stacked mobile pages reached from More. **Done Dec 2 (8c):** `/settings/profile`, opened from More's profile card. Reminders stay hidden.
 5. **Desktop Categories "Manage categories"** points to `#`. Wire it to the category list (`more-and-categories.md`).
-6. **Change email** isn't offered. That's fine for the MVP; say "Contact us to change your email" under the Email field.
+6. **Change email** isn't offered. That's fine for the MVP; say "Contact us to change your email" under the Email field. **Done Dec 2 (8c).**

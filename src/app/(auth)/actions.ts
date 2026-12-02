@@ -1,7 +1,7 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { appUrl } from "@/lib/app-url";
 import { getPendingEmail, setPendingEmail } from "@/lib/auth/pending-email";
 import { CONSENT_VERSION } from "@/lib/legal";
 import { createClient } from "@/lib/supabase/server";
@@ -39,13 +39,6 @@ function toFieldErrors<T>(issues: { path: PropertyKey[]; message: string }[]) {
 const TOO_MANY_TRIES = "Too many tries. Wait a minute, then try again.";
 const SOMETHING_WRONG = "Something went wrong on our side. Please try again.";
 
-// Full URL for an email link to land on. It must be covered by Supabase →
-// Authentication → URL Configuration → Redirect URLs, or Supabase ignores it.
-async function appUrl(path: string) {
-  const h = await headers();
-  const origin = h.get("origin") ?? `https://${h.get("host")}`;
-  return `${origin}${path}`;
-}
 
 export async function signUp(input: SignUpInput): Promise<SignUpResult> {
   // Never trust the browser's checks: validate again on the server.
