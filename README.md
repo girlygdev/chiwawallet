@@ -25,7 +25,7 @@ Most budgeting apps assume you budget once a month. Many Filipino earners are pa
 - **Income sources** tied to the payday they land on, with expected vs. actual
 - **Plan ahead:** plan the current or any future payday; recurring items fill in automatically, plus one-off items like gifts or fees
 - **One-tap 50/30/20 starter plan** for new users
-- **Safe to spend:** cash on hand minus bills, savings and debt payments still due
+- **Cash now and Safe to spend:** the money you haven't spent yet, and what's left of it after bills, savings and debt payments still due
 - **Carry-over:** leftover or overspent money rolls into the next period, with a choice on payday
 - **Recurring bills** paid from payday 1, payday 2 or split across both
 - **Savings pots** with targets, planned contributions and locked pots (like Pag-IBIG MP2)

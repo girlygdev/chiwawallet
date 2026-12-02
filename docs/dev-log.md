@@ -2,6 +2,18 @@
 
 Newest entry first.
 
+## 2026-12-02 · Week 8 · Cash now as the Dashboard hero
+- **What:** the hero's big number is now **Cash now** (money not spent yet), which drops only when a payment or transaction is logged. Under it: "Safe to spend: ₱13,550 after ₱7,000 still due" with the per-day pill. The phone card's third small stat is now Still due. On desktop the sticker tile works the same way.
+- **Files:** src/lib/money.ts (`cashCardStats()`), src/components/dashboard/cash-card.tsx, stat-row.tsx; tests/lib/money.test.ts; docs/designs/dashboard.md; README.md (feature list)
+- **Decisions (owner):**
+  - Option 2 of three: show both numbers rather than change Safe to spend's math or only one-off targets.
+  - Label "Cash now" for the big number; "Safe to spend" keeps its meaning (cash now − still due), so CLAUDE.md is unchanged.
+  - Per day still comes from Safe to spend, so it never suggests spending bill money.
+  - Third stat: Still due. The three small stats no longer add up to the big number.
+- **Tests:** `cashCardStats()` test updated first and seen failing. Lint, typecheck and 802 unit tests pass. Not checked in a browser yet.
+- **AI notes:** no money math changed: `safeToSpend()`, `stillDueTotal()` and `perDay()` are as they were.
+- **Next:** check the Dashboard on a phone and desktop.
+
 ## 2026-12-01 · Week 8 · Deploy: one-off targets and accounts
 - **What:** pushed migrations 20261201100000, 20261201110000, 20261201120000 and 20261201130000 to the hosted project (`npx supabase db push`, owner's go), then regenerated types.ts from it and pushed the code.
 - **Files:** src/lib/supabase/types.ts

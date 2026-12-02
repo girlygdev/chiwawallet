@@ -369,17 +369,17 @@ describe("spentSplit with a credit card (8b-1)", () => {
 });
 
 describe("cashCardStats: the phone's three small stats (task 2f)", () => {
-  const numbers = { carryIn: 500_000, income: 2_500_000, added: 0, cashNow: 2_982_000 };
+  const numbers = { carryIn: 500_000, income: 2_500_000, added: 0 };
 
-  it("Carry-in · Income · Cash now, as before", () => {
-    expect(cashCardStats(numbers)).toEqual([
+  it("Carry-in · Income · Still due: Cash now is the hero's big number (owner, Dec 2)", () => {
+    expect(cashCardStats(numbers, 700_000)).toEqual([
       { label: "Carry-in", value: 500_000 },
       { label: "Income", value: 2_500_000 },
-      { label: "Cash now", value: 2_982_000 },
+      { label: "Still due", value: 700_000 },
     ]);
   });
 
-  it("an account added this period joins the first stat, so the three still add up", () => {
-    expect(cashCardStats({ ...numbers, added: 1_000_000, cashNow: 3_982_000 })[0]).toEqual({ label: "Carry-in + new", value: 1_500_000 });
+  it("an account added this period joins the first stat", () => {
+    expect(cashCardStats({ ...numbers, added: 1_000_000 }, 0)[0]).toEqual({ label: "Carry-in + new", value: 1_500_000 });
   });
 });

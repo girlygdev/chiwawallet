@@ -30,12 +30,14 @@ Write these as pure functions in `lib/money.ts` with Vitest tests (one file, per
 Top to bottom, 16px side padding and 16–18px between sections:
 
 1. **Header and period switcher** (`app-shell.md`).
-2. **Safe to spend card**, the hero: Deep Green (#157A41), white text, 24px radius, 2px ink border, `5px 5px 0` shadow, 20px padding.
-   - A "Safe to spend" label, then the amount in Fredoka 600 44px, with a per-day pill beside it ("₱1,355 / day": Forest fill #0F5E34, mint text, 13px weight 800).
-   - Explanation line: "After ₱7,000 in bills, savings and debts still due this period."
+2. **Cash now card**, the hero: Deep Green (#157A41), white text, 24px radius, 2px ink border, `5px 5px 0` shadow, 20px padding.
+   - **Changed Dec 2 (owner):** the big number is **Cash now**, money not spent yet. Planned items don't lower it; it drops only when a payment or transaction is logged. Safe to spend moves to the line under it. The math in §1 is unchanged.
+   - A "Cash now" label, then the amount in Fredoka 600 44px.
+   - Safe to spend line: "Safe to spend: ₱13,550 after ₱7,000 still due", with the per-day pill beside it ("₱1,355 / day", from Safe to spend: Forest fill #0F5E34, mint text, 13px weight 800). It's in an `aria-live="polite"` region.
+   - Explanation line: "Bills, savings and debts come out of Cash now when you pay them."
    - **Spend bar:** a 10px Forest track with a `gold` fill set to money out ÷ this period's money (32%). Under it, "₱9,450 out so far" on the left and "of ₱30,000" on the right.
-   - **Three small stats in a row:** Carry-in ₱5,000 · Income ₱25,000 · Cash now ₱20,550.
-     - **Changed Dec 1 (task 2f):** with an account added this period, the first stat reads "Carry-in + new" and includes its starting balance, so the three still add up.
+   - **Three small stats in a row:** Carry-in ₱5,000 · Income ₱25,000 · Still due ₱7,000 (Dec 2: was Cash now, which is now the big number).
+     - **Changed Dec 1 (task 2f):** with an account added this period, the first stat reads "Carry-in + new" and includes its starting balance.
 3. **Due this period:** a list card of unpaid and recently paid bills, debts and pot transfers, then a "See all" link that opens Plan.
 4. **Spending:** a card with up to three expense categories that have a planned amount, each with "₱3,240 / ₱6,000" and an 8px progress bar, then a "Plan" link.
 5. **Savings pots:** cards showing the name, a Fredoka 22px balance, an 8px bar and "43% of ₱30,000", then a "See all" link.
@@ -74,7 +76,7 @@ The main area is a wrapping grid, max about 1100px wide.
 
 | Card | Big number | Line under it |
 | --- | --- | --- |
-| **Safe to spend** (hero, sticker) | ₱13,550 | "₱1,355 a day for 10 days" |
+| **Cash now** (hero, sticker; changed Dec 2) | ₱20,550 | "Safe to spend: ₱13,550", then "₱1,355 a day for 10 days" |
 | Money out so far | ₱9,450 | A bar and "32% of ₱30,000" |
 | This period's money | ₱30,000 | "₱25,000 income + ₱5,000 carried in" |
 | Still due | ₱7,000 | "1 bill, 1 debt, 1 savings transfer" |
@@ -94,7 +96,7 @@ The main area is a wrapping grid, max about 1100px wide.
 Shown when the period has no transactions and no plan items, usually right after onboarding (`DashboardEmpty`).
 
 - **Header line:** "Your first payday period · Day 1 of 15". Desktop h1: "Welcome to your first payday".
-- **Safe to spend:** the starting balance (₱5,000), with "Your starting balance. Nothing planned yet."
+- **Cash now and Safe to spend:** both are the starting balance (₱5,000), with "Your starting balance. Nothing planned yet."
 - **Pay prompt:** while an income source's payday has come but its pay isn't logged, a Forest panel inside the hero card says "₱25,000 from Main job is due today." with a white **I got paid** button (40px, 10px radius). It opens Add income pre-filled with the source and amount.
 - **Paid early? (added Nov 28, owner):** from 5 days before the next payday, when a source due that payday isn't logged for it yet and there's no pay prompt, the same panel says "Paid early? ₱25,000 from Company A is due Nov 30." (or "₱33,000 from 2 sources is due Nov 30.") with **I got paid early**. Add income then lists only that payday's sources (one source is already picked), has no date field and no one-time income, and says "+₱25,000 toward your Nov 30 payday. Spending before then still counts in this period." The pay is saved **dated the payday**, in the next period, so the current period and its carry-over are unchanged (option 1). Sources not logged yet stay expected, and the normal pay prompt shows for them on the day. Until Nov 30 the next period's plan still shows that pay as expected, because future periods show expected income only. The server allows a future date only for a source due that payday and not yet logged.
 - **Start my next period now (added Nov 28, owner; Task D):** once pay for the next payday is logged early, and while it's 1–5 days away, a panel in the same place says "Your Nov 30 pay is in. Start spending from it now?" with **Start my next period now**. It shows even if Paid early? still lists other sources. It opens a dialog (a sheet on phones), "Start your Nov 30 period today?", "This can't be undone.", listing the effect in pesos: "Nov 15 – 27 ends yesterday with ₱9,000 left", "₱180 spent today moves to the new period" (only if something was) and "Your ₱25,000 pay counts from today". The buttons are a green **Start now** and **Not yet**, with focus on Not yet. On confirm, start_period_early() ends the current period yesterday, starts the next one today, moves today's transactions over and re-dates the early pay to today. Then, as on any payday: with Ask me on payday on, the payday screen opens for the old period's leftover; with it off, the leftover carries over and a toast says "Your Nov 30 period started. ₱9,000 carried over." There is no undo (owner decision). From then on every screen treats today as part of the Nov 30 period.

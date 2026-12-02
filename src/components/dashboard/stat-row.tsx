@@ -2,10 +2,11 @@ import type { ReactNode } from "react";
 import { type DashboardNumbers, formatPeso, type perDay } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
-// The Dashboard's desktop stat row (dashboard.md §3, task 7c): Safe to spend
-// (the area's one sticker), Money out so far, This period's money and Still
-// due, in an auto-fit grid. Phones show the Cash card instead. Every number
-// and line comes from lib/ on the server; the bar only draws spentShare.
+// The Dashboard's desktop stat row (dashboard.md §3, task 7c): Cash now (the
+// area's one sticker, with Safe to spend and its per-day line under it;
+// owner, Dec 2), Money out so far, This period's money and Still due, in an
+// auto-fit grid. Phones show the Cash card instead. Every number and line
+// comes from lib/ on the server; the bar only draws spentShare.
 export function StatRow({
   numbers,
   safe,
@@ -30,11 +31,13 @@ export function StatRow({
       {/* 2 × 2 on narrow desktops, so it never wraps 3 + 1; the spec's auto-fit from 1280px. */}
       <ul className="grid grid-cols-2 gap-4 xl:grid-cols-[repeat(auto-fit,minmax(210px,1fr))]">
         <Stat
-          label="Safe to spend"
-          value={safe}
+          label="Cash now"
+          value={numbers.cashNow}
           className="border-2 border-sticker bg-green-700 text-white shadow-sticker"
           labelClass="opacity-90"
         >
+          {/* Announced after Mark paid, like the phone card. */}
+          <span aria-live="polite">Safe to spend: {formatPeso(safe)}</span>
           {daily.kind === "per_day" ? (
             <span className="opacity-90">
               {formatPeso(daily.amount)} a day for {daily.days} {daily.days === 1 ? "day" : "days"}

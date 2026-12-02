@@ -9,10 +9,12 @@ import { formatShortDate } from "@/lib/periods";
 /** A source due this period and not logged yet, for the pay prompt. */
 export type DuePay = { id: string; name: string; amount: number; payday: string };
 
-// The Dashboard's hero (dashboard.md §2.2, one sticker per area): Safe to
-// spend (6c) = cash now − what's still due this period, with the per-day
-// pill, the spend bar, the pay prompt, and Carry-in · Income · Cash now.
-// All the numbers come from lib/money.ts on the server.
+// The Dashboard's hero (dashboard.md §2.2, one sticker per area). The big
+// number is Cash now: money not spent yet, which only drops when a payment
+// or transaction is logged (owner, Dec 2). Under it, Safe to spend (6c) =
+// cash now − what's still due, with the per-day pill worked out from Safe to
+// spend. Then the spend bar, the pay prompt, and Carry-in · Income · Still
+// due. All the numbers come from lib/money.ts on the server.
 export function CashCard({
   numbers,
   safe,
@@ -47,11 +49,17 @@ export function CashCard({
     >
       <div className="flex flex-col gap-1">
         <h2 id="cash-title" className="text-sm font-bold opacity-90">
-          Safe to spend
+          Cash now
         </h2>
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {/* A minus sign when it's below ₱0 (formatPeso), and the card stays green. */}
-          <span className="font-display text-[44px] leading-none font-semibold">{formatPeso(safe)}</span>
+        {/* A minus sign when it's below ₱0 (formatPeso), and the card stays green. */}
+        <p className="font-display text-[44px] leading-none font-semibold">{formatPeso(numbers.cashNow)}</p>
+        {/* Safe to spend and its per-day pill, announced after Mark paid
+            (dashboard.md checklist). */}
+        <p aria-live="polite" className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-sm font-bold">
+          <span>
+            Safe to spend: {formatPeso(safe)}
+            {stillDue > 0 && <span className="font-normal opacity-90"> after {formatPeso(stillDue)} still due</span>}
+          </span>
           {daily.kind === "per_day" ? (
             <span className="rounded-full bg-green-800 px-2.5 py-1 text-[13px] font-extrabold text-mint">
               {formatPeso(daily.amount)} / day
@@ -66,7 +74,7 @@ export function CashCard({
           {fresh
             ? "Your starting balance. Nothing planned yet."
             : stillDue > 0
-              ? `After ${formatPeso(stillDue)} in bills, savings and debts still due this period.`
+              ? "Bills, savings and debts come out of Cash now when you pay them."
               : "Nothing planned is still due this period."}
         </p>
       </div>
@@ -93,10 +101,10 @@ export function CashCard({
         )}
       </div>
 
-      {/* Three small stats (dashboard.md §2): Carry-in · Income · Cash now (cashCardStats()). */}
+      {/* Three small stats (dashboard.md §2): Carry-in · Income · Still due (cashCardStats()). */}
       <dl className="grid grid-cols-3 gap-2 border-t border-white/20 pt-3">
         {/* "Carry-in + new" once an account is added this period (task 2f). */}
-        {cashCardStats(numbers).map((s) => (
+        {cashCardStats(numbers, stillDue).map((s) => (
           <Stat key={s.label} label={s.label} value={s.value} />
         ))}
       </dl>

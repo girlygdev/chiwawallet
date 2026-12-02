@@ -240,16 +240,19 @@ export function spentSplit(
  */
 /**
  * The phone cash card's three small stats (dashboard.md §2): Carry-in ·
- * Income · Cash now. Accounts added this period (task 2f) join the first
- * one as "Carry-in + new", since they're money the period started with.
+ * Income · Still due. Cash now is the card's big number (owner, Dec 2), so
+ * the third stat shows what's still due instead of repeating it. Accounts
+ * added this period (task 2f) join the first one as "Carry-in + new",
+ * since they're money the period started with.
  */
 export function cashCardStats(
-  numbers: Pick<DashboardNumbers, "carryIn" | "income" | "added" | "cashNow">,
+  numbers: Pick<DashboardNumbers, "carryIn" | "income" | "added">,
+  stillDue: number,
 ): { label: string; value: number }[] {
   return [
     numbers.added > 0 ? { label: "Carry-in + new", value: numbers.carryIn + numbers.added } : { label: "Carry-in", value: numbers.carryIn },
     { label: "Income", value: numbers.income },
-    { label: "Cash now", value: numbers.cashNow },
+    { label: "Still due", value: stillDue },
   ];
 }
 
