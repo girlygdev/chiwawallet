@@ -2,6 +2,14 @@
 
 Newest entry first.
 
+## 2026-12-02 · Week 8 · Log out from the desktop profile chip
+- **What:** on desktop, the sidebar's profile chip is a button that opens a menu with **Log out**. Settings keeps its Log out button; More on phones is unchanged.
+- **Files:** src/components/shell/profile-menu.tsx (new), profile-chip.tsx, log-out-button.tsx (comment); docs/designs/app-shell.md
+- **Decisions (owner):** Log out only in the menu, no Settings link. Base UI's Menu (already installed, like the Plan options menu) for keyboard, Esc and focus return. Same `logOut()` action: this device only, then /login.
+- **Tests:** lint, typecheck and unit tests pass. Not checked in a browser yet.
+- **AI notes:** the menu needs JavaScript to open; Settings' form-based button works without it.
+- **Next:** check the menu on desktop with the mouse and the keyboard.
+
 ## 2026-12-02 · Week 8 · Settings without the "coming soon" line
 - **What:** Settings no longer shows the logo and "This feature will come to you soon."; it's Categories, then Log out. More still shows them.
 - **Files:** src/components/shell/placeholder-page.tsx (`soon` prop, default true), src/app/(app)/settings/page.tsx

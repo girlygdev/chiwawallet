@@ -2,7 +2,8 @@ import { LogOut } from "lucide-react";
 import { logOut } from "@/app/(auth)/actions";
 
 // Secondary Log out button for More (mobile) and Settings (desktop), per
-// more-and-categories.md and settings.md. A real <form> posting to the
+// more-and-categories.md and settings.md. Desktop also has Log out in the
+// sidebar's profile menu (profile-menu.tsx). A real <form> posting to the
 // Server Action, so it works before JavaScript loads. Logs out this device only.
 export function LogOutButton() {
   return (

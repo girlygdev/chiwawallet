@@ -27,6 +27,7 @@ The frame around every logged-in screen: the mobile bottom bar, the desktop side
   - Current: `mint` background, Forest text, weight 800, `aria-current="page"`.
   - Other: `text-2`, weight 700. Hover: `bg` background.
 - **Bottom:** Settings (same link style), then a profile chip (`bg` fill, 12px radius, `10px 12px` padding) with a 32px initial circle, the display name and the budget name.
+  - **Added Dec 2 (owner):** the chip is a button (`aria-label` "Juan, account menu"; `mint` on hover and while open). It opens a menu above it with **Log out** (icon, 44px row), which logs out this device only, like Settings. Settings keeps its Log out button.
 - Desktop has no + tab. Every page header has its own **Add transaction** button instead.
 
 Mobile "Activity" and desktop "Transactions" are the same page. Mobile reaches Income, Bills, Savings, Debts and Settings through **More** (`more-and-categories.md`).
