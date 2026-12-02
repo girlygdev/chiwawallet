@@ -2,6 +2,18 @@
 
 Newest entry first.
 
+## 2026-12-02 · Week 8 · 8d-2 The 30-day purge
+- **What:** a daily `pg_cron` job (19:00 UTC, 3:00 AM Manila) runs `purge_deleted_rows()`, which permanently deletes transactions and plan items soft-deleted over 30 days ago, as the Privacy Notice promises.
+- **Files:** supabase/migrations/20261202100000_purge_deleted.sql (new), supabase/tests/purge_deleted.test.sql (new); src/lib/legal-content.ts (Privacy §6); docs/designs/delete-pattern.md, docs/week-8-tasks.md
+- **Decisions:**
+  - A plan item removed by hand in a period that isn't closed is kept until the period closes: the plan sync uses it as a marker so it doesn't add the bill or budget back. Owner approved the Privacy §6 sentence saying so.
+  - Items the sync took out itself, and everything in closed periods, go after 30 days. Links to purged rows are emptied (`on delete set null`), so live expenses and transfers stay.
+  - The function runs as the owner (security definer, bypasses RLS) and `execute` is revoked from `anon` and `authenticated`.
+  - Tested with pgTAP (`npx supabase test db`, owner approved), since the purge runs as the database owner and `test:db` only logs in as users. No new npm package.
+- **Tests:** the pgTAP test was written first and failed before the migration; after it, 14/14 pass. The 356 database tests, lint, typecheck and unit tests pass.
+- **AI notes:** Claude found the sync-marker risk while checking what points at plan items; purging every deleted row would have brought removed bills back into open paydays.
+- **Next:** `npx supabase db push` (this migration), regenerate types.ts, then push. Then 8e, Export my data.
+
 ## 2026-12-02 · Week 8 · 8d Privacy Notice and Terms
 - **What:** real `/privacy` and `/terms` pages (phones: short version card and numbered accordions; desktop: Privacy | Terms tabs, "On this page" list, every section open). Settings gets **Privacy & data** (consent line, both pages, Contact us about your data); More gets **Privacy & account** rows.
 - **Files:** src/lib/legal.ts (`lastUpdated()`, `consentLine()`, `PRIVACY_EMAIL`), src/lib/legal-content.ts (new), src/components/legal/legal-page.tsx (new), src/components/coming-soon.tsx (deleted); src/app/privacy/page.tsx, terms/page.tsx, (app)/settings/page.tsx, (app)/more/page.tsx; tests/lib/legal.test.ts (new); docs/designs/legal.md, docs/week-8-tasks.md

@@ -101,6 +101,7 @@ See Delete account in [`settings.md`](settings.md).
 
 - `transactions` and `plan_items` have `deleted_at`. RLS and every query filter `deleted_at is null`; put this in shared query helpers so it's never forgotten.
 - A daily job (Supabase `pg_cron` or a GitHub Actions cron calling a Route Handler) purges rows with `deleted_at` older than 30 days. This also keeps the Data Privacy Act promise that deleted data is really gone.
+  - **Built Dec 2 (8d-2):** `purge_deleted_rows()` with `pg_cron`, daily at 19:00 UTC (3:00 AM Manila). Exception: a plan item removed by hand (`edited`) in a period that isn't closed is the plan sync's marker, so it waits until its period is closed; otherwise the sync would add it back. Links to purged rows are emptied (`on delete set null`). Test: `supabase/tests/purge_deleted.test.sql` (pgTAP, `npx supabase test db`).
 - Undo sets `deleted_at` back to null.
 - Level 2 deletes run in a single server action (a transaction, in the database sense), so a pot is never deleted without its balance being moved.
 - The demo account resets on a schedule, so deletes there are allowed but temporary.

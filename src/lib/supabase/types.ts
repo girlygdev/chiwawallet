@@ -856,6 +856,13 @@ export type Database = {
         }
         Returns: string
       }
+      purge_deleted_rows: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          plan_items_purged: number
+          transactions_purged: number
+        }[]
+      }
       record_consent: {
         Args: { name: string; version: string }
         Returns: undefined

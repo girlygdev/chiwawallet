@@ -98,7 +98,7 @@ export const PRIVACY: LegalDoc = {
       body: [
         [
           "Your data stays while your account is open.",
-          "Transactions and plan items you delete are hidden right away and removed for good after 30 days.",
+          "Transactions and plan items you delete are hidden right away and removed for good after 30 days. A plan item you remove from a payday that hasn't ended stays hidden until 30 days after that payday closes, so it doesn't come back.",
           "When you delete your account, your data is erased right away. Copies in our monthly backups are removed within 30 days.",
           "Security logs are kept by our sign-in provider for a limited time, under its own rules.",
         ],
