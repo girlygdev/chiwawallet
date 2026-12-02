@@ -2,6 +2,13 @@
 
 Newest entry first.
 
+## 2026-12-02 · Week 8 · Planned the rest of Week 8
+- **What:** wrote tasks 8c–8l into week-8-tasks.md: Profile settings, Privacy Notice and Terms, Export, Delete account, the RLS sweep, Resend and Turnstile, the demo account, the Supabase ping, Budget settings and the live check.
+- **Files:** docs/week-8-tasks.md
+- **Decisions (owner):** Budget settings added as 8l; Reminders hidden until v1.1; Claude drafts the legal pages for review; contact address girlygado.dev@gmail.com; `fflate` approved for the export. Turnstile without a package (Claude's default, not asked yet).
+- **Found:** only the display name exists in the profile, and it can't be edited yet. Consent and its timestamp are already saved.
+- **Next:** 8c, Settings: Profile.
+
 ## 2026-12-02 · Week 7–8 · Ticked Week 7, 8a and 8b
 - **What:** the owner confirmed Week 7 (7g-2 Sheet comparison, 7h live check), 8a (install checked on both phones) and 8b (credit cards). Ticked them in week-7-tasks.md, week-8-tasks.md and the brief's Week 7 boxes and first Week 8 box.
 - **Files:** docs/week-7-tasks.md, docs/week-8-tasks.md, docs/mvp-brief.md

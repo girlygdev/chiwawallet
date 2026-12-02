@@ -4,7 +4,7 @@ The Week 8 checklist in `mvp-brief.md` broken into one-session tasks. Tick tasks
 
 **Week 8 is done when:** the app installs on both your phones and the two-user RLS test passes.
 
-The rest of Week 8 (privacy pages, Export and Delete account, the RLS sweep, Turnstile and Resend, the demo account, the Supabase ping) gets planned here after credit cards.
+The rest of Week 8 was planned Dec 2 (8c–8l below).
 
 ## Tasks
 
@@ -21,3 +21,37 @@ The rest of Week 8 (privacy pages, Export and Delete account, the RLS sweep, Tur
   - [x] **8b-2. Add a card and see it.** Done Nov 27 (checked in a browser on local Supabase, 390 and 1280px). `card-form.tsx` with `cardSchema`, `addCard`/`updateCard`; the Kind choice in the debt sheet; `CreditCard` on Debts; `lib/cards.ts` (`cardNextPayment()`, `cardCharged()`, `cardOwedText()`), `lib/card-charges.ts`; `isPaidOff()`, `debtLeft()` and `debtsSummary()` know cards. Spec: debts.md §8. New debt → Credit card (name, balance today, due day, which payday pays it); the card on the Debts page ("₱8,400 owed · Next payment Dec 5 · ₱3,200 charged this period"); Edit card; Close card instead of Delete once it has history. Also handle cards in: `debtsSummary()` (Total owed), the More page's debts line, Plan a debt payment and Give leftover a job.
   - [x] **8b-3. Paid with card.** "Paid with" in the add sheet's Expense tab (cash or a card), its impact line, a "· BPI card" tag in Activity and Recent activity, editing it. Done Nov 27 (checked in a browser on local Supabase, 390 and 1280px). `cardId` in `transactionSchemaFor()`, `checkCard()` in the save, `cards` in the sheet's data, `cardImpactLine()`, `displayAmount()`, the card tag in `rowLabels()`. Spec: debts.md §8.
   - [x] **8b-4. Paying it.** The card payment on the Plan in the payday that pays it (full balance, kept in step until edited), Mark paid asking how much, Due this period, Safe to spend and the Paydays overview. Done Nov 27 (checked in a browser on local Supabase, 390 and 1280px). `generatePlan()` plans cards (`cardDueInPeriod()`, `cardNextDue()`, `PlanSources.today`); `planSummary()` leaves card payments out of the 50/30/20 split (owner: option A); Mark paid on the Debts card. Spec: debts.md §8.
+
+### The rest of Week 8 (planned Dec 2, owner)
+
+Decisions, Dec 2:
+- Budget settings join Week 8 as 8l (not in the brief's list; needed for real use).
+- Reminders are hidden until push notifications (v1.1), per settings.md fix #3.
+- Claude drafts the Privacy Notice and Terms from `legal.md`; the owner reviews them before they ship.
+- "Contact us about your data" and the Privacy Notice use **girlygado.dev@gmail.com**.
+- `fflate` is approved for the export zip.
+- Turnstile: load Cloudflare's script directly, no package (Claude's default; say if you want a package).
+
+- [ ] **8c. Settings: Profile.** settings.md §1. The desktop Settings page gets its section layout (section menu, one card per section); phones get a Profile page from More (fix #4).
+  - Edit "What should we call you?" (`profiles.display_name`), Zod on the server, saves on its own with a toast.
+  - Email with a "Verified" tag, and "Contact us to change your email" (fix #6).
+  - **Change password:** sends the existing reset email, or a logged-in form; decide when building.
+  - "Signed in with email · Google not connected" from the auth identities.
+  - Appearance (the theme switch) also shows here. Reminders stay hidden.
+- [ ] **8d. Privacy Notice and Terms.** Replace the `/privacy` and `/terms` placeholders with real pages drafted from `legal.md` (owner reviews the text). Settings' Privacy & data section: the consent line from `profiles.consent_at`, links to both pages, and **Contact us about your data** (`mailto:girlygado.dev@gmail.com`). Consent is already saved with a timestamp at sign-up and on `/consent`, so this finishes the brief's privacy item with 8e and 8f.
+- [ ] **8e. Export my data (CSV).** settings.md §3. A Route Handler that reads only the user's rows (RLS) and streams a zip with `fflate` (new dependency, approved). Pesos with two decimals, `YYYY-MM-DD` dates, a UTF-8 BOM. Must include accounts, each transaction's account, and transfers with their fees (note, Dec 1). The sheet on phones, a dialog on desktop.
+- [ ] **8f. Delete my account.** settings.md §4, level 3 of the delete pattern (type DELETE).
+  - A migration with `delete_my_account()` (security definer, deletes only `auth.uid()`'s auth user, which cascades to every table), so the `service_role` key isn't needed. Database test: user A can't delete user B.
+  - "You'll lose" counts, the Export link, and Keep my account with focus.
+  - Decide fix #1 (the leaving reason: store without a user ID, or drop it) and fix #2 (the backups line) before building.
+  - The confirmation email waits for Resend (8h). Hidden for the demo account (8i).
+- [ ] **8g. RLS sweep.** One database test that lists every table in `public` and checks that RLS is on, and that user A can't read, insert, update or delete user B's rows. The per-table tests already exist; this catches a table added without them. Brief item.
+- [ ] **8h. Resend SMTP and Turnstile.** Brief item.
+  - Resend: set up the sending domain and Supabase Auth's custom SMTP (dashboard steps, written down here when done). Then 8f's confirmation email.
+  - Turnstile on sign-up, log in and forgot password, in the spot the forms already leave above the main button. Supabase Auth's captcha setting checks the token. New variable `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (in `.env.example`); the secret goes in the Supabase dashboard only.
+- [ ] **8i. Demo account.** Brief item. Two parts:
+  - [ ] **8i-1. Seed and Try the demo.** A seed script with a made-up version of the owner's plan, `profiles.is_demo`, and the **Try the demo** button on log in. Name "Juan (demo)" (system-pages.md).
+  - [ ] **8i-2. Demo limits and reset.** The demo banner and Exit demo; no Delete account; export allowed. A scheduled reset that restores the seed.
+- [ ] **8j. Keep Supabase awake.** A GitHub Actions cron that pings Supabase every few days (free projects pause after a week idle). Can share a workflow with 8i-2's reset. Brief item.
+- [ ] **8l. Budget settings.** settings.md §2. Budget name, frequency, paydays, week start, Carry over and Ask me on payday, the split read-only. Changing paydays keeps the current period, starts the new schedule at the next payday, and rebuilds future periods with their one-off and assigned items moved over, after a confirmation ("3 future plans will be rebuilt"). Tests first for the rebuild. Probably split in two when we get there (the simple fields, then changing paydays).
+- [ ] **8k. Live check.** Push, then go through Settings, export, the legal pages, sign-up with Turnstile and the demo on your phone and desktop.
