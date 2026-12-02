@@ -2,6 +2,11 @@
 
 Newest entry first.
 
+## 2026-12-02 · Week 7–8 · Ticked Week 7, 8a and 8b
+- **What:** the owner confirmed Week 7 (7g-2 Sheet comparison, 7h live check), 8a (install checked on both phones) and 8b (credit cards). Ticked them in week-7-tasks.md, week-8-tasks.md and the brief's Week 7 boxes and first Week 8 box.
+- **Files:** docs/week-7-tasks.md, docs/week-8-tasks.md, docs/mvp-brief.md
+- **Next:** plan the rest of Week 8 in week-8-tasks.md, starting with the privacy pages and consent.
+
 ## 2026-12-02 · Week 8 · Log out from the desktop profile chip
 - **What:** on desktop, the sidebar's profile chip is a button that opens a menu with **Log out**. Settings keeps its Log out button; More on phones is unchanged.
 - **Files:** src/components/shell/profile-menu.tsx (new), profile-chip.tsx, log-out-button.tsx (comment); docs/designs/app-shell.md

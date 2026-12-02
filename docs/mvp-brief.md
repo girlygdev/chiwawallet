@@ -302,14 +302,14 @@ Each task fits in one session and ends with something you can check. Deploy from
 
 - [x] Pot balances (starting balance + contributions − withdrawals) and progress bars
 - [x] Debt remaining, planned vs paid, and status (on time or late after the due date)
-- [ ] Dashboard: bills and debts due this period, pot progress, 50/30/20 split vs target
-- [ ] Enter your real paycheck plan and compare it with your Sheet; fix any mismatch
+- [x] Dashboard: bills and debts due this period, pot progress, 50/30/20 split vs target
+- [x] Enter your real paycheck plan and compare it with your Sheet; fix any mismatch
 
 ### Week 8: PWA, privacy and hardening
 
 **Done when:** the app installs on both your phones and the two-user RLS test passes.
 
-- [ ] Manifest, icons and Serwist service worker; test install on Android and iOS; add an iPhone install hint
+- [x] Manifest, icons and Serwist service worker; test install on Android and iOS; add an iPhone install hint
 - [ ] Privacy notice and terms pages; consent checkbox saved with a timestamp
 - [ ] Export my data (CSV) and Delete my account. **Note (Dec 1):** the export must include accounts, each transaction's account, and transfers with their fees.
 - [ ] RLS test: user A cannot read or write user B's rows on any table

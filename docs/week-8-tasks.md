@@ -8,11 +8,11 @@ The rest of Week 8 (privacy pages, Export and Delete account, the RLS sweep, Tur
 
 ## Tasks
 
-- [ ] **8a. Install as an app (PWA).** Brief item 1. Built early, Nov 27:
+- [x] **8a. Install as an app (PWA).** Brief item 1. Built early, Nov 27:
   - [x] Manifest and a 1024px Apple icon, for sharp launch screens (`e661a3d`).
   - [x] Serwist service worker (static files only, never pages or data), the `/offline` page, and the iPhone install hint on the Dashboard (`d19612c`).
-  - [ ] **Your check on both phones:** reinstall; the icons are sharp; airplane mode shows "You're offline"; Safari on the iPhone shows the hint. Then tick the brief's first Week 8 item.
-- [ ] **8b. Credit cards as revolving debts (owner, Nov 27).** Not in the brief's checklist; added because a card's balance grows with every purchase, which the other debt types can't show. Decisions:
+  - [x] **Your check on both phones:** Confirmed by the owner, Dec 2. reinstall; the icons are sharp; airplane mode shows "You're offline"; Safari on the iPhone shows the hint. Then tick the brief's first Week 8 item.
+- [x] **8b. Credit cards as revolving debts (owner, Nov 27).** Not in the brief's checklist; added because a card's balance grows with every purchase, which the other debt types can't show. Decisions:
   - Purchases are **expenses "paid with" the card**: spending (budgets, 50/30/20) the day you buy, no cash leaves, the card's balance goes up.
   - The card's **payment** is cash leaving but not spending again.
   - The plan's card payment defaults to the **full balance** (today's, no statement cut-off) and Mark paid asks how much ("it varies").
