@@ -1,4 +1,4 @@
-import { ChevronRight, Shapes } from "lucide-react";
+import { ChevronRight, FileText, Shapes, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -51,6 +51,31 @@ export default function MorePage() {
         <div className="rounded-2xl border-[1.5px] border-line bg-surface p-4">
           <ThemeToggle variant="labels" saveToProfile />
         </div>
+      </section>
+      {/* PRIVACY & ACCOUNT (8d): the legal pages. Export and Delete account join in 8e and 8f. */}
+      <section aria-labelledby="privacy-title" className="flex flex-col gap-2">
+        <h2 id="privacy-title" className={HEADING}>
+          Privacy &amp; account
+        </h2>
+        <ul className="divide-y divide-line overflow-hidden rounded-2xl border-[1.5px] border-line bg-surface">
+          {[
+            { href: "/privacy", label: "Privacy Notice", Icon: ShieldCheck },
+            { href: "/terms", label: "Terms of Use", Icon: FileText },
+          ].map(({ href, label, Icon }) => (
+            <li key={href}>
+              <Link
+                href={href}
+                className="flex min-h-14 items-center gap-3 px-3.5 py-3 outline-link hover:bg-bg focus-visible:outline-2 focus-visible:-outline-offset-2"
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-mint text-link-hover">
+                  <Icon aria-hidden size={20} />
+                </span>
+                <span className="flex-1 font-extrabold text-ink">{label}</span>
+                <ChevronRight aria-hidden size={20} className="shrink-0 text-text-3" />
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
     </PlaceholderPage>
   );

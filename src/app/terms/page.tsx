@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/coming-soon";
+import { LegalPage } from "@/components/legal/legal-page";
+import { TERMS } from "@/lib/legal-content";
 
-export const metadata: Metadata = { title: "Terms · Chiwawallet" };
+export const metadata: Metadata = { title: "Terms of Use · Chiwawallet" };
 
+// Public, static (legal.md, task 8d). The wording is in lib/legal-content.ts.
 export default function TermsPage() {
-  return <ComingSoon title="Terms" />;
+  return <LegalPage doc={TERMS} href="/terms" />;
 }

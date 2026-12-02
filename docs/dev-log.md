@@ -2,6 +2,15 @@
 
 Newest entry first.
 
+## 2026-12-02 · Week 8 · 8d Privacy Notice and Terms
+- **What:** real `/privacy` and `/terms` pages (phones: short version card and numbered accordions; desktop: Privacy | Terms tabs, "On this page" list, every section open). Settings gets **Privacy & data** (consent line, both pages, Contact us about your data); More gets **Privacy & account** rows.
+- **Files:** src/lib/legal.ts (`lastUpdated()`, `consentLine()`, `PRIVACY_EMAIL`), src/lib/legal-content.ts (new), src/components/legal/legal-page.tsx (new), src/components/coming-soon.tsx (deleted); src/app/privacy/page.tsx, terms/page.tsx, (app)/settings/page.tsx, (app)/more/page.tsx; tests/lib/legal.test.ts (new); docs/designs/legal.md, docs/week-8-tasks.md
+- **Decisions (owner):** controller named "Girly Gado"; contact girlygado.dev@gmail.com; deleted items purged after 30 days (new task 8d-2); "Erased right away. Copies in our monthly backups are removed within 30 days."; consent version stays `2026-11-14`, so nobody is asked again; keep the 15-day reply and 72-hour breach promises.
+- **Tests:** 3 new unit tests, written first and seen failing. Lint, typecheck, unit tests and build pass. Served the build: both pages return 200 with all 9 sections, the date and the email, and no mention of reminders. The Settings card wasn't seen in a browser (local Supabase off).
+- **AI notes:** the design canvas couldn't be read, so Claude drafted the wording from legal.md; **the owner should read it before pushing**, and a lawyer before public sign-ups. Fixed one line of the draft that wrongly said deleted items "can be restored".
+- **Open:** the Privacy Notice promises the 30-day purge, which 8d-2 builds. The age line in sign-up was already done.
+- **Next:** 8d-2, the 30-day purge.
+
 ## 2026-12-02 · Week 8 · 8c Settings: Profile
 - **What:**
   - Settings is a real page now: a section menu on desktop (Profile, Categories, Appearance, Account) with one card per section; phones see the cards stacked.

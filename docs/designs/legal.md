@@ -4,6 +4,8 @@ Nov 19, 2026 · Girly Gado
 
 How the two legal pages look and work. The wording itself lives on the canvas (`Privacy`, `PrivacyDesktop`, `Terms`, `TermsDesktop`, on the **Demo, offline, 404 & legal** page). It's a plain-language draft based on the Data Privacy Act (RA 10173). **Fill in the [YOUR NAME] and [PRIVACY EMAIL] placeholders and have a lawyer review both pages before public launch.**
 
+**Built Dec 2 (8d):** the canvas wording couldn't be read (it loads with JavaScript), so Claude drafted both pages from this spec's outline and short versions. The text lives in `src/lib/legal-content.ts`; review it there. The account-deletion line reads "Erased right away. Copies in our monthly backups are removed within 30 days." (owner).
+
 Routes: `/privacy` and `/terms`. They're public (no login needed), because sign-up links to them.
 
 ## 1. Layout
@@ -71,7 +73,7 @@ These pages make promises the code must keep. Check each one before launch:
 
 ## 6. Fix before building
 
-1. **Placeholders:** fill in [YOUR NAME] and [PRIVACY EMAIL].
-2. **Age:** the Terms say "at least 18", but sign-up doesn't ask. Add "I'm 18 or older" to the consent checkbox text (`auth-screens.md`).
-3. **Reminders:** Privacy section 3 mentions reminder emails, which the MVP doesn't send. Remove "and reminders" until they exist.
+1. **Placeholders:** fill in [YOUR NAME] and [PRIVACY EMAIL]. **Done Dec 2 (8d):** Girly Gado, girlygado.dev@gmail.com.
+2. **Age:** the Terms say "at least 18", but sign-up doesn't ask. Add "I'm 18 or older" to the consent checkbox text (`auth-screens.md`). **Already done:** the consent checkbox says "I'm 18 or older".
+3. **Reminders:** Privacy section 3 mentions reminder emails, which the MVP doesn't send. Remove "and reminders" until they exist. **Done Dec 2 (8d).**
 4. **Lawyer review** before public sign-ups open.
