@@ -15,6 +15,7 @@ export default function SettingsPage() {
       title="Settings"
       mobile={{ backHref: "/more", backLabel: "Back to More" }}
       showLogOut
+      soon={false}
     >
       <section aria-labelledby="settings-categories" className="flex w-full max-w-2xl flex-col gap-2">
         <h2 id="settings-categories" className="text-[13px] font-extrabold tracking-wide text-text-3 uppercase">

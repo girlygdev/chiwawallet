@@ -2,6 +2,22 @@
 
 Newest entry first.
 
+## 2026-12-02 · Week 8 · Settings without the "coming soon" line
+- **What:** Settings no longer shows the logo and "This feature will come to you soon."; it's Categories, then Log out. More still shows them.
+- **Files:** src/components/shell/placeholder-page.tsx (`soon` prop, default true), src/app/(app)/settings/page.tsx
+- **Decisions (owner):** remove the logo with the line (option a), on Settings only.
+- **Tests:** lint, typecheck and unit tests pass. Not checked in a browser yet.
+- **AI notes:** a prop rather than deleting the line, since More shares the component.
+- **Next:** check Settings at 390px and on desktop.
+
+## 2026-12-02 · Week 8 · Starter pots tick "Create a savings pot"
+- **What:** the Get started step "Create a savings pot" is done once any pot exists, even at ₱0. The Emergency Fund and Sinking Funds pots made at sign-up tick it on day one.
+- **Files:** src/lib/checklist.ts (`potStarted()`), src/components/dashboard/get-started-card.tsx (comment); tests/lib/checklist.test.ts; docs/designs/dashboard.md, docs/week-7-tasks.md
+- **Decisions (owner):** reverses Nov 26's "money in it or a target". It's unticked only if every pot is deleted. Existing users go from 1 to 2 of 5 done, and the card disappears for anyone whose other steps are done.
+- **Tests:** `potStarted()` tests updated first and seen failing. Lint, typecheck and unit tests pass.
+- **AI notes:** kept `potStarted()`'s signature so the Dashboard page didn't change.
+- **Next:** check the Get started card on a fresh account.
+
 ## 2026-12-02 · Week 8 · Cash now as the Dashboard hero
 - **What:** the hero's big number is now **Cash now** (money not spent yet), which drops only when a payment or transaction is logged. Under it: "Safe to spend: ₱13,550 after ₱7,000 still due" with the per-day pill. The phone card's third small stat is now Still due. On desktop the sticker tile works the same way.
 - **Files:** src/lib/money.ts (`cashCardStats()`), src/components/dashboard/cash-card.tsx, stat-row.tsx; tests/lib/money.test.ts; docs/designs/dashboard.md; README.md (feature list)
