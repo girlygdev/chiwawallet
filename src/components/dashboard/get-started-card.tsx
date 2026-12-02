@@ -102,8 +102,8 @@ const DONE_HREF: Record<ChecklistKey, string> = {
   pot: "/savings",
   expense: "/activity",
 };
-// Create a savings pot goes to Savings, not the add sheet: the starter pots
-// are already there, waiting for money or a target.
+// Create a savings pot goes to Savings, not the add sheet. It's only undone
+// when every pot, starter pots included, has been deleted (owner, Dec 2).
 const TODO_HREF: Partial<Record<ChecklistKey, string>> = { budget: "/settings", bills: "/bills?add=1", pot: "/savings" };
 
 function StepAction({

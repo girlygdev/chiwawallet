@@ -12,18 +12,19 @@ export type ChecklistState = {
   firstIncome: { name: string; amount: number } | null;
   hasIncome: boolean;
   hasBills: boolean;
-  /** potStarted(): a pot with money in it or a target, not just the starter pots. */
+  /** potStarted(): any pot, the empty starter pots included. */
   hasPots: boolean;
   hasExpense: boolean;
 };
 
 /**
- * Create a savings pot's tick (owner, Nov 26). Every account starts with
- * two empty pots (Emergency Fund, Sinking Funds, made at sign-up), so having
- * a pot isn't enough: one needs money in it or a target.
+ * Create a savings pot's tick (owner, Dec 2; was "money or a target", Nov
+ * 26). Every account starts with two pots (Emergency Fund, Sinking Funds,
+ * made at sign-up), so any pot counts, even at ₱0. It's unticked only if
+ * every pot is deleted.
  */
 export function potStarted(pots: { balance: number; target: number | null }[]): boolean {
-  return pots.some((p) => p.balance > 0 || p.target != null);
+  return pots.length > 0;
 }
 
 /**

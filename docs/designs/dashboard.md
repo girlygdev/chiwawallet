@@ -104,7 +104,7 @@ Shown when the period has no transactions and no plan items, usually right after
   1. Set up your budget, with the detail "Twice a month · 15th & 30th" (always done)
   2. Confirm today's pay, with the detail "₱25,000 from Main job"
   3. Add your bills
-  4. Create a savings pot, with the detail "Start with an emergency fund"
+  4. Create a savings pot, with the detail "Start with an emergency fund". Done once any pot exists, even at ₱0, so the starter pots tick it on day one (owner, Dec 2)
   5. Log your first expense, with the detail "Takes about 10 seconds"
   - Each step is a link row with a 28px circle: solid `green-500` with a tick when done, a 2px dashed `line-dash` ring when not.
   - The card disappears once all five are done, or when the user dismisses it.

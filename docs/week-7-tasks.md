@@ -88,7 +88,7 @@ Specs: `docs/designs/dashboard.md` (§2 mobile, §3 desktop, §4 empty and first
 3. **Which three categories on the Spending card** (dashboard.md fix #4 suggests the biggest planned amounts). Suggest that. The alternative is the three closest to their limit.
 4. **Mobile "Next period" link** (fix #5, optional). Suggest a small "Plan next payday" link under Recent activity, going to the next period's plan.
 
-5. **"Create a savings pot" is always done.** Onboarding creates starter pots (Emergency Fund, Sinking Funds), so the step is ticked on day one and "No pots yet" only shows if they're deleted. Suggest: tick it once any pot has money in it or a target. **Answered Nov 26 (owner: ok):** `potStarted()` ticks it once a pot has money or a target; the unticked step goes to Savings, not the add sheet.
+5. **"Create a savings pot" is always done.** Onboarding creates starter pots (Emergency Fund, Sinking Funds), so the step is ticked on day one and "No pots yet" only shows if they're deleted. Suggest: tick it once any pot has money in it or a target. **Answered Nov 26 (owner: ok):** `potStarted()` ticks it once a pot has money or a target; the unticked step goes to Savings, not the add sheet. **Changed Dec 2 (owner):** any pot ticks it, even at ₱0, so the starter pots count.
 
 ## Decisions (owner, Nov 26: "go with your suggestions")
 

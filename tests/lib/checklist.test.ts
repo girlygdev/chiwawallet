@@ -41,17 +41,16 @@ describe("checklistSteps: the Get started card (dashboard.md §4)", () => {
   });
 });
 
-describe("potStarted: when Create a savings pot is ticked (owner, Nov 26)", () => {
-  it("isn't for the empty starter pots", () => {
-    expect(potStarted([{ balance: 0, target: null }, { balance: 0, target: null }])).toBe(false);
+describe("potStarted: when Create a savings pot is ticked (owner, Dec 2)", () => {
+  it("is for the empty starter pots, even at ₱0", () => {
+    expect(potStarted([{ balance: 0, target: null }, { balance: 0, target: null }])).toBe(true);
+  });
+
+  it("isn't once every pot is deleted", () => {
     expect(potStarted([])).toBe(false);
   });
 
-  it("is once a pot has money in it", () => {
-    expect(potStarted([{ balance: 0, target: null }, { balance: 50_000, target: null }])).toBe(true);
-  });
-
-  it("is once a pot has a target", () => {
-    expect(potStarted([{ balance: 0, target: 3_000_000 }])).toBe(true);
+  it("is for a pot with money or a target too", () => {
+    expect(potStarted([{ balance: 50_000, target: 3_000_000 }])).toBe(true);
   });
 });
